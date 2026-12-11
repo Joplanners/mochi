@@ -61,6 +61,10 @@ export const en = {
   hydrationGoalBadge: '✨ 2L Goal Reached!',
   waterGlassTooltip: 'Glass',
   mealsLabel: 'Meals / Snacks today',
+  mealScheduleBtn: 'Schedule',
+  mealScheduleHint: 'Your daily meal hours (applies to every day):',
+  mealPromptPrefix: 'Have you had',
+  mealPassedTooltip: 'Time window passed (you can still click to log)',
   mealOptions: [
     { id: 'breakfast', label: 'Breakfast 🥞' },
     { id: 'lunch', label: 'Lunch 🍱' },
@@ -219,7 +223,6 @@ export const en = {
     cloudActive: 'Cloud Sync active:',
     cloudLocalFallback: 'Local preview mode (deploy on Netlify to enable PostgreSQL sync):',
     localActive: 'Free Local Mode (This Device Only)',
-    demoReadOnlyNote: 'Demo profile is read-only in PostgreSQL — your edits stay safely in your browser.',
     migratedNote: 'Local days will automatically sync to your new Cloud account!',
     infoDesc: 'Free to use immediately on this device with no signup. Create a unique ID + Secret PIN to sync your agenda across all your devices via Netlify Database.',
     tabLogin: 'Sign In',
@@ -229,7 +232,6 @@ export const en = {
     pinLabel: 'Secret PIN / Passcode (min. 4)',
     submitRegister: 'Claim Unique ID & Sync ☁️',
     submitLogin: 'Unlock Cloud Planner 🔓',
-    demoBtn: '✨ Load Interactive Demo (ID: mochi-demo / PIN: 1234)',
     backToLocalBtn: '💻 Switch back to Free Local Mode (this device only)',
     errors: {
       INVALID_ID: 'Use 3–32 characters (letters, numbers, hyphens, or underscores only).',
@@ -249,7 +251,7 @@ export const en = {
       { icon: '🔔', strong: '1. Mochi Smart Alerts + Deliverable Helper:', text: 'Mochi scans your day (hydration, timed tasks, urgent stickers, and report/deliverable keywords), chimes softly every 5 min until checked, and builds AI starter kits with sources & outlines.' },
       { icon: '✨', strong: '2. AI Magic Input + Smart Stickers:', text: 'Write your day naturally and Mochi creates scheduled tasks with Smart Stickers automatically. Drag floating stickers anywhere (double-click to peel off).' },
       { icon: '🍅', strong: '3. Pomodoro, Work Calculators & Vibe Mode:', text: 'Open the top-left ☰ menu for Mochi’s eye-tracking Pomodoro clock, 4 real work calculators (costs, boxes mm/cm, print, rates), and a sound-reactive music visualizer!' },
-      { icon: '☁️', strong: '4. Free Local Mode vs Cloud Sync:', text: 'Free to use immediately on one device with zero signup. Claim a unique ID + Secret PIN in Netlify Database (PostgreSQL) to sync across all devices — or load the 1-click Interactive Demo!' },
+      { icon: '☁️', strong: '4. Free Local Mode vs Cloud Sync:', text: 'Free to use immediately on one device with zero signup. Claim a unique ID + Secret PIN in Netlify Database (PostgreSQL) whenever you want to sync across all your devices!' },
     ],
   },
 };

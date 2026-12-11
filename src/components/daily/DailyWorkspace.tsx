@@ -7,7 +7,8 @@ import { KawaiiWaterGlass } from '../../assets/svg/KawaiiWaterGlass';
 import { PlannerService } from '../../services/planner.service';
 import { SoundService } from '../../services/sound.service';
 import { KawaiiButton } from '../ui/KawaiiButton';
-import { Calendar, CheckCircle2, Circle, Droplets, Sparkles, Trash2, Utensils, Bell, Wand2, Timer } from 'lucide-react';
+import { MealTracker } from './MealTracker';
+import { Calendar, CheckCircle2, Circle, Droplets, Sparkles, Trash2, Bell, Wand2, Timer } from 'lucide-react';
 
 interface DailyWorkspaceProps {
   lang: Language;
@@ -510,29 +511,12 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
               </div>
             </div>
 
-            <div>
-              <p className="text-xs font-bold text-stone-600 dark:text-purple-200 mb-1.5 flex items-center gap-1">
-                <Utensils className="w-4 h-4 text-orange-500" /> {t.mealsLabel}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {t.mealOptions.map((meal) => {
-                  const active = dayData.mealsLogged.includes(meal.id);
-                  return (
-                    <button
-                      key={meal.id}
-                      onClick={() => toggleMeal(meal.id)}
-                      className={`px-3 py-1.5 rounded-xl border-2 text-xs font-bold transition ${
-                        active
-                          ? 'bg-amber-300 border-[#5C3A21] dark:border-amber-400 text-[#5C3A21] shadow-[2px_2px_0px_#5C3A21]'
-                          : 'bg-stone-50 dark:bg-[#13111C] border-stone-200 dark:border-purple-800 text-stone-500 dark:text-stone-300'
-                      }`}
-                    >
-                      {meal.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <MealTracker
+              lang={lang}
+              dateKey={dayData.dateKey}
+              mealsLogged={dayData.mealsLogged}
+              onToggleMeal={toggleMeal}
+            />
           </div>
         </div>
       </div>

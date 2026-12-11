@@ -67,62 +67,6 @@ const STICKER_BY_CATEGORY: Record<StickerCategory, string> = {
   celebrate: 'stk-paw',
 };
 
-const DEMO_DAYS_FALLBACK: Record<string, DayData> = {
-  '2026-12-15': {
-    dateKey: '2026-12-15',
-    diaryText: 'Testing Mochi Kawaii Planner! Smart Stickers + Lo-Fi music make planning so cozy.',
-    waterGlasses: 0,
-    mealsLogged: ['breakfast'],
-    tasks: [
-      {
-        id: 'demo-task-1',
-        text: 'Ship Netlify Hackathon final build',
-        dueTime: '14:00',
-        completed: false,
-        stickerId: 'stk-fire',
-        stickerCategory: 'urgent',
-      },
-      {
-        id: 'demo-task-2',
-        text: 'Product demo walkthrough with team',
-        dueTime: '16:30',
-        completed: false,
-        stickerId: 'stk-star',
-        stickerCategory: 'appointment',
-      },
-      {
-        id: 'demo-task-3',
-        text: 'Pick a new Lo-Fi playlist for tomorrow',
-        completed: false,
-        stickerId: 'stk-matcha',
-        stickerCategory: 'chill',
-      },
-    ],
-    floatingStickers: [
-      { instanceId: 'demo-flt-1', stickerId: 'stk-paw', category: 'celebrate', x: 310, y: 18, rotation: -6 },
-    ],
-  },
-  '2026-12-25': {
-    dateKey: '2026-12-25',
-    diaryText: 'Merry Christmas! Trying to sneak in one tiny task to see Mochi react.',
-    waterGlasses: 6,
-    mealsLogged: ['breakfast', 'lunch'],
-    tasks: [
-      {
-        id: 'demo-xmas-1',
-        text: 'Review Q1 roadmap notes',
-        dueTime: '11:00',
-        completed: false,
-        stickerId: 'stk-fire',
-        stickerCategory: 'urgent',
-      },
-    ],
-    floatingStickers: [
-      { instanceId: 'demo-flt-2', stickerId: 'stk-star', category: 'appointment', x: 290, y: 24, rotation: 8 },
-    ],
-  },
-};
-
 export interface AuthResult {
   ok: boolean;
   userId?: string;
@@ -187,15 +131,6 @@ function localParseNaturalTasks(rawText: string): PlannerTask[] {
 }
 
 export const PlannerService = {
-  seedLocalDemoIfNeeded(): void {
-    Object.entries(DEMO_DAYS_FALLBACK).forEach(([dateKey, day]) => {
-      const localKey = `${LOCAL_PREFIX}_mochi-demo_${dateKey}`;
-      if (!localStorage.getItem(localKey)) {
-        localStorage.setItem(localKey, JSON.stringify(day));
-      }
-    });
-  },
-
   // Sube automáticamente los días escritos en Modo Libre Local a una nueva cuenta Cloud
   async migrateLocalDaysToCloud(targetUserId: string): Promise<number> {
     const localPrefix = `${LOCAL_PREFIX}_local_`;
@@ -251,7 +186,7 @@ export const PlannerService = {
     }
 
     const rawUsers = localStorage.getItem(LOCAL_USERS_KEY);
-    const usersMap: Record<string, string> = rawUsers ? JSON.parse(rawUsers) : { 'mochi-demo': '1234' };
+    const usersMap: Record<string, string> = rawUsers ? JSON.parse(rawUsers) : {};
 
     if (usersMap[cleanId]) {
       return { ok: false, code: 'ID_TAKEN', cloudOnline: false };
@@ -270,10 +205,6 @@ export const PlannerService = {
 
     if (!isValidUserId(cleanId)) return { ok: false, code: 'INVALID_ID' };
     if (cleanPin.length < 4 || cleanPin.length > 32) return { ok: false, code: 'INVALID_PIN' };
-
-    if (cleanId === 'mochi-demo') {
-      this.seedLocalDemoIfNeeded();
-    }
 
     try {
       const res = await fetch(PLANNER_DB_API, {
@@ -294,7 +225,7 @@ export const PlannerService = {
     }
 
     const rawUsers = localStorage.getItem(LOCAL_USERS_KEY);
-    const usersMap: Record<string, string> = rawUsers ? JSON.parse(rawUsers) : { 'mochi-demo': '1234' };
+    const usersMap: Record<string, string> = rawUsers ? JSON.parse(rawUsers) : {};
 
     if (!usersMap[cleanId]) {
       return { ok: false, code: 'NOT_FOUND', cloudOnline: false };
@@ -312,10 +243,6 @@ export const PlannerService = {
   },
 
   async loadDay(userId: string, dateKey: string, syncMode: SyncMode): Promise<DayData> {
-    if (userId === 'mochi-demo') {
-      this.seedLocalDemoIfNeeded();
-    }
-
     const localKey = `${LOCAL_PREFIX}_${userId}_${dateKey}`;
     const localRaw = localStorage.getItem(localKey);
     const parsedLocal: DayData = localRaw
@@ -339,7 +266,7 @@ export const PlannerService = {
     }
 
     try {
-      const pin = getActiveCloudPin() || (userId === 'mochi-demo' ? '1234' : '');
+      const pin = getActiveCloudPin();
       const res = await fetch(
         `${PLANNER_DB_API}?userId=${encodeURIComponent(userId)}&dateKey=${encodeURIComponent(dateKey)}`,
         { headers: pin ? { 'x-mochi-pin': pin } : undefined }
@@ -347,10 +274,6 @@ export const PlannerService = {
       if (res.ok) {
         const json = await res.json();
         if (json.data) {
-          // Para mochi-demo, si el usuario ya editó localmente en su navegador, mantenemos sus ediciones locales
-          if (userId === 'mochi-demo' && localRaw) {
-            return defaultDay;
-          }
           const merged: DayData = {
             dateKey,
             diaryText: json.data.diary_text || '',
@@ -373,10 +296,6 @@ export const PlannerService = {
     userId: string,
     syncMode: SyncMode
   ): Promise<{ summaries: Record<string, DaySummary>; cloudOnline: boolean }> {
-    if (userId === 'mochi-demo') {
-      this.seedLocalDemoIfNeeded();
-    }
-
     const summaries: Record<string, DaySummary> = {};
     const prefix = `${LOCAL_PREFIX}_${userId}_`;
     let cloudOnline = false;
@@ -397,7 +316,7 @@ export const PlannerService = {
 
     if (syncMode === 'cloud') {
       try {
-        const pin = getActiveCloudPin() || (userId === 'mochi-demo' ? '1234' : '');
+        const pin = getActiveCloudPin();
         const res = await fetch(`${PLANNER_DB_API}?userId=${encodeURIComponent(userId)}`, {
           headers: pin ? { 'x-mochi-pin': pin } : undefined,
         });
@@ -434,8 +353,8 @@ export const PlannerService = {
     const localKey = `${LOCAL_PREFIX}_${userId}_${cleanDay.dateKey}`;
     localStorage.setItem(localKey, JSON.stringify(cleanDay));
 
-    // En modo local o en mochi-demo (solo lectura remota) no gastamos llamadas a PostgreSQL
-    if (syncMode === 'local' || userId === 'mochi-demo') return;
+    // En modo local no gastamos llamadas a PostgreSQL
+    if (syncMode === 'local') return;
 
     try {
       const pin = getActiveCloudPin();

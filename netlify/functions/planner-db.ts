@@ -118,11 +118,6 @@ export default async (req: Request, _context: Context) => {
         return Response.json({ error: 'Unauthorized: invalid PIN' }, { status: 401 });
       }
 
-      // Perfil mochi-demo es solo lectura remota para que nadie vandalice la demo de los jueces
-      if (userId === 'mochi-demo') {
-        return Response.json({ saved: true, demoReadOnly: true, cloudOnline: true });
-      }
-
       await db.sql`
         INSERT INTO planner_days (user_id, date_key, diary_text, water_glasses, meals_logged, tasks, floating_stickers, updated_at)
         VALUES (

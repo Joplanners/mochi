@@ -84,15 +84,6 @@ export const UserSwitchModal: React.FC<UserSwitchModalProps> = ({
     onClose();
   };
 
-  const handleLoadDemo = async () => {
-    SoundService.playCookieCrunch();
-    setLoading(true);
-    const res = await PlannerService.loginCloudUser('mochi-demo', '1234');
-    setLoading(false);
-    onConnectCloud('mochi-demo', Boolean(res.cloudOnline));
-    onClose();
-  };
-
   return (
     <div
       onClick={onClose}
@@ -129,7 +120,7 @@ export const UserSwitchModal: React.FC<UserSwitchModalProps> = ({
             )}
           </p>
           <p className="text-[11px] text-stone-600 dark:text-purple-200 leading-snug">
-            {syncMode === 'cloud' && currentUserId === 'mochi-demo' ? a.demoReadOnlyNote : a.infoDesc}
+            {a.infoDesc}
           </p>
           {authTab === 'register' && syncMode === 'local' && (
             <p className="text-[11px] font-bold text-orange-700 dark:text-amber-300 mt-1">
@@ -211,17 +202,8 @@ export const UserSwitchModal: React.FC<UserSwitchModalProps> = ({
           </button>
         </form>
 
-        <div className="space-y-2 pt-2 border-t border-stone-200 dark:border-white/10">
-          <button
-            type="button"
-            onClick={handleLoadDemo}
-            disabled={loading}
-            className="w-full py-2.5 rounded-xl bg-amber-100 dark:bg-purple-900/60 hover:bg-amber-200 dark:hover:bg-purple-800/80 border-2 border-[#5C3A21] dark:border-amber-400 text-xs font-extrabold transition"
-          >
-            {a.demoBtn}
-          </button>
-
-          {syncMode === 'cloud' && (
+        {syncMode === 'cloud' && (
+          <div className="pt-2 border-t border-stone-200 dark:border-white/10">
             <button
               type="button"
               onClick={() => {
@@ -233,8 +215,8 @@ export const UserSwitchModal: React.FC<UserSwitchModalProps> = ({
             >
               {a.backToLocalBtn}
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

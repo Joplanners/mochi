@@ -63,6 +63,10 @@ export const es: TranslationDict = {
   hydrationGoalBadge: '✨ ¡2L completados!',
   waterGlassTooltip: 'Vaso',
   mealsLabel: 'Control de Comidas',
+  mealScheduleBtn: 'Horarios',
+  mealScheduleHint: 'Tus horarios habituales (se replican cada día):',
+  mealPromptPrefix: '¿Ya comiste tu',
+  mealPassedTooltip: 'Pasó el horario (igual puedes marcarlo si comiste)',
   mealOptions: [
     { id: 'breakfast', label: 'Desayuno 🥞' },
     { id: 'lunch', label: 'Almuerzo 🍱' },
@@ -221,7 +225,6 @@ export const es: TranslationDict = {
     cloudActive: 'Conectado en la nube:',
     cloudLocalFallback: 'Modo vista previa local (despliega en Netlify para activar PostgreSQL):',
     localActive: 'Modo Libre Local (Solo este dispositivo)',
-    demoReadOnlyNote: 'La demo es solo lectura en PostgreSQL: tus cambios quedan solo en tu navegador.',
     migratedNote: '¡Tus notas locales se subirán automáticamente a tu nueva cuenta en la nube!',
     infoDesc: 'Puedes usar la app libremente en este dispositivo sin cuenta. Crea un ID único + PIN secreto si quieres sincronizar tu agenda en todos tus dispositivos con Netlify Database.',
     tabLogin: 'Iniciar sesión',
@@ -231,7 +234,6 @@ export const es: TranslationDict = {
     pinLabel: 'PIN / Clave Secreta (mín. 4)',
     submitRegister: 'Crear mi ID único y Sincronizar ☁️',
     submitLogin: 'Desbloquear mi Agenda en la Nube 🔓',
-    demoBtn: '✨ Cargar Demo Precargada (ID: mochi-demo / PIN: 1234)',
     backToLocalBtn: '💻 Volver al Modo Libre Local (sin sincronización)',
     errors: {
       INVALID_ID: 'Usa un ID de 3 a 32 caracteres (solo letras, números, guion o guion bajo).',
@@ -251,7 +253,7 @@ export const es: TranslationDict = {
       { icon: '🔔', strong: '1. Notificación Michi + Asistente de Entregas:', text: 'Mochi revisa tu día (agua, tareas con horario, urgentes y entregas/informes), suena suavemente cada 5 min hasta que lo revises y arma Kits de Arranque con fuentes y estructura usando IA.' },
       { icon: '✨', strong: '2. Entrada Mágica IA + Smart Stickers:', text: 'Cuéntale tu día en texto normal y Mochi crea tus tareas con horarios y stickers automáticamente. Arrastra stickers libremente (doble clic para despegar).' },
       { icon: '🍅', strong: '3. Pomodoro, Calculadoras y Vibe Mode:', text: 'Abre el menú ☰ arriba a la izquierda para usar el Pomodoro donde Mochi sigue los segundos con los ojos, 4 calculadoras reales de trabajo y el visualizador musical reactivo.' },
-      { icon: '☁️', strong: '4. Modo Libre Local vs Sincronización en la Nube:', text: 'Uso libre inmediato en un dispositivo sin registro. Crea tu ID único + PIN secreto en Netlify Database (PostgreSQL) para sincronizar en todos tus dispositivos, o prueba la Demo Precargada en 1 clic.' },
+      { icon: '☁️', strong: '4. Modo Libre Local vs Sincronización en la Nube:', text: 'Uso libre inmediato en un dispositivo sin registro. Crea tu ID único + PIN secreto en Netlify Database (PostgreSQL) cuando quieras sincronizar en todos tus dispositivos.' },
     ],
   },
 };

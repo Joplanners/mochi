@@ -9,7 +9,7 @@ Built for **Netlify Unwrapped (Week 2 — Work Tools)** using **Netlify Database
 - **📅 Annual / Monthly Calendar & Daily Workspace**
   - Holiday detection with playful Mochi reactions (try **Dec 25 Christmas**!).
   - **AI Magic Input**: Type your day naturally (e.g. *"10am urgent client pitch, 3pm dentist, chill organize inbox"*) and Mochi converts it into structured tasks with times and Smart Stickers.
-  - **Draggable Smart Stickers** with persistent `(x, y)` coordinates, Focus Mode filtering, Google Calendar 1-click links, debounced work notes, and animated **2L Water Glasses** that dance at 8/8!
+  - **Draggable Smart Stickers** with persistent `(x, y)` coordinates, Focus Mode filtering, Google Calendar 1-click links, debounced work notes, animated **2L Water Glasses** that dance at 8/8, and a **Smart Meal Tracker** with editable daily meal hours, local-time nudges, and localized micro-confetti!
 - **🔔 Mochi Smart Alerts ("Notificación Michi")**
   - Dual-channel alerts (in-app badge + soft meow chime + native browser notifications) with 5-minute reminders, individual dismiss, and mute controls.
   - Automatically detects deliverables/reports and offers an **AI Deliverable Starter Kit** (steps, sources, and quick outline you can append to your daily notes in 1 click).
@@ -21,7 +21,6 @@ Built for **Netlify Unwrapped (Week 2 — Work Tools)** using **Netlify Database
   - Synthesized Web Audio Rhodes Lo-Fi music + Cookie Crunch SFX + sound-reactive canvas visualizer (Built-in Lo-Fi + Desktop Browser Tab audio with a YouTube-style floating mini-player).
 - **☁️ Free Local Mode + Cloud Sync (Netlify Database)**
   - Instant zero-friction use locally on one device, OR claim a **unique Personal ID + Secret PIN** (SHA-256 hashed in PostgreSQL) to sync across all devices.
-  - **Interactive Demo Profile:** `ID: mochi-demo` / `PIN: 1234` (1-click button inside **Cloud Sync ☁️**).
 
 ## 🛡️ Security & Credit Protection
 - Zero API keys or `VITE_` secrets exposed in frontend code.
