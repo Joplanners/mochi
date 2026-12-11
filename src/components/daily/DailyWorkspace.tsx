@@ -8,7 +8,7 @@ import { PlannerService } from '../../services/planner.service';
 import { SoundService } from '../../services/sound.service';
 import { KawaiiButton } from '../ui/KawaiiButton';
 import { MealTracker } from './MealTracker';
-import { Calendar, CheckCircle2, Circle, Droplets, Sparkles, Trash2, Bell, Wand2, Timer } from 'lucide-react';
+import { Calendar, Check, CheckCircle2, Circle, Droplets, Pencil, Sparkles, Trash2, Bell, Wand2, Timer, X } from 'lucide-react';
 
 interface DailyWorkspaceProps {
   lang: Language;
@@ -38,6 +38,9 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
   const [isParsingMagic, setIsParsingMagic] = useState(false);
   const [selectedSticker, setSelectedSticker] = useState<SmartStickerDef>(SMART_STICKERS[0]);
   const [hideChillTasks, setHideChillTasks] = useState(false);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+  const [editTime, setEditTime] = useState('');
 
   const [localDiary, setLocalDiary] = useState(dayData.diaryText);
   const diaryTimerRef = useRef<number | null>(null);
@@ -173,10 +176,39 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
 
   const deleteTask = (id: string) => {
     SoundService.playSoftClick();
+    if (editingTaskId === id) setEditingTaskId(null);
     onUpdateDay({
       ...dayData,
       tasks: dayData.tasks.filter((task) => task.id !== id),
     });
+  };
+
+  const startEditingTask = (task: PlannerTask) => {
+    SoundService.playSoftClick();
+    setEditingTaskId(task.id);
+    setEditText(task.text);
+    setEditTime(task.dueTime || '');
+  };
+
+  const saveEditingTask = () => {
+    if (!editingTaskId) return;
+    const trimmed = editText.trim();
+    if (!trimmed) return;
+    SoundService.playCookieCrunch();
+    onUpdateDay({
+      ...dayData,
+      tasks: dayData.tasks.map((task) =>
+        task.id === editingTaskId
+          ? { ...task, text: trimmed, dueTime: editTime || undefined }
+          : task
+      ),
+    });
+    setEditingTaskId(null);
+  };
+
+  const cancelEditingTask = () => {
+    SoundService.playSoftClick();
+    setEditingTaskId(null);
   };
 
   const toggleMeal = (meal: string) => {
@@ -372,72 +404,137 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
           </form>
 
           <div className="space-y-2.5">
-            {visibleTasks.map((task) => (
-              <motion.div
-                key={task.id}
-                layout
-                className={`p-3 rounded-2xl border-2 flex items-center justify-between gap-3 ${
-                  task.stickerCategory === 'urgent'
-                    ? 'bg-red-50/90 dark:bg-red-950/40 border-red-400'
-                    : 'bg-white dark:bg-[#13111C] border-stone-300 dark:border-purple-800'
-                }`}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <button onClick={() => toggleTask(task.id)} className="text-[#5C3A21] dark:text-amber-300">
-                    {task.completed ? (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                    ) : (
-                      <Circle className="w-5 h-5" />
-                    )}
-                  </button>
-                  {task.stickerId && <StickerIcon stickerId={task.stickerId} size={34} animateFloat={false} />}
-                  <div className="min-w-0">
-                    <p
-                      className={`text-sm font-bold truncate ${
-                        task.completed ? 'line-through text-stone-400' : 'text-[#5C3A21] dark:text-amber-50'
-                      }`}
-                    >
-                      {task.text}
-                    </p>
-                    {task.dueTime && (
-                      <span className="text-[11px] font-semibold text-orange-700 dark:text-amber-300">
-                        ⏰ {task.dueTime}
-                      </span>
-                    )}
-                  </div>
-                </div>
+            {visibleTasks.map((task) => {
+              const isEditing = editingTaskId === task.id;
+              return (
+                <motion.div
+                  key={task.id}
+                  layout
+                  className={`p-3 rounded-2xl border-2 flex items-center justify-between gap-3 ${
+                    task.stickerCategory === 'urgent'
+                      ? 'bg-red-50/90 dark:bg-red-950/40 border-red-400'
+                      : 'bg-white dark:bg-[#13111C] border-stone-300 dark:border-purple-800'
+                  }`}
+                >
+                  {isEditing ? (
+                    <div className="flex flex-wrap items-center gap-2 w-full">
+                      <input
+                        type="text"
+                        value={editText}
+                        onChange={(e) => setEditText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            saveEditingTask();
+                          } else if (e.key === 'Escape') {
+                            cancelEditingTask();
+                          }
+                        }}
+                        autoFocus
+                        className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-xl border-2 border-[#5C3A21] dark:border-amber-400 bg-amber-50/50 dark:bg-[#1E1B2E] text-sm font-bold text-[#4A2E1B] dark:text-amber-50 focus:outline-none"
+                      />
+                      <input
+                        type="time"
+                        value={editTime}
+                        onChange={(e) => setEditTime(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            saveEditingTask();
+                          } else if (e.key === 'Escape') {
+                            cancelEditingTask();
+                          }
+                        }}
+                        className="px-2 py-1.5 rounded-xl border-2 border-[#5C3A21] dark:border-amber-400 bg-white dark:bg-[#1E1B2E] text-xs font-bold text-[#4A2E1B] dark:text-amber-50"
+                      />
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={saveEditingTask}
+                          title={t.saveEditTooltip}
+                          className="p-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white border border-[#5C3A21] transition"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={cancelEditingTask}
+                          title={t.cancelEditTooltip}
+                          className="p-1.5 rounded-xl bg-stone-200 dark:bg-white/10 hover:bg-stone-300 dark:hover:bg-white/20 text-stone-700 dark:text-stone-200 transition"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <button onClick={() => toggleTask(task.id)} className="text-[#5C3A21] dark:text-amber-300">
+                          {task.completed ? (
+                            <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                          ) : (
+                            <Circle className="w-5 h-5" />
+                          )}
+                        </button>
+                        {task.stickerId && <StickerIcon stickerId={task.stickerId} size={34} animateFloat={false} />}
+                        <div className="min-w-0">
+                          <p
+                            className={`text-sm font-bold truncate ${
+                              task.completed ? 'line-through text-stone-400' : 'text-[#5C3A21] dark:text-amber-50'
+                            }`}
+                          >
+                            {task.text}
+                          </p>
+                          {task.dueTime && (
+                            <span className="text-[11px] font-semibold text-orange-700 dark:text-amber-300">
+                              ⏰ {task.dueTime}
+                            </span>
+                          )}
+                        </div>
+                      </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      flushPendingDiary();
-                      SoundService.playCookieCrunch();
-                      onFocusTaskInPomodoro(task.text);
-                    }}
-                    title={t.focusTaskTooltip}
-                    className="p-1.5 rounded-xl bg-amber-100 dark:bg-purple-900/70 text-[#5C3A21] dark:text-amber-200 hover:bg-amber-200 dark:hover:bg-purple-800 border border-[#5C3A21]/40 dark:border-amber-400/50 transition"
-                  >
-                    <Timer className="w-3.5 h-3.5" />
-                  </button>
-                  <a
-                    href={PlannerService.buildGoogleCalendarUrl(task, dayData.dateKey)}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={t.gcalSync}
-                    className="p-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900 border border-blue-200 dark:border-blue-700 text-xs font-bold inline-flex items-center gap-1"
-                  >
-                    <Calendar className="w-3.5 h-3.5" />
-                  </a>
-                  <button
-                    onClick={() => deleteTask(task.id)}
-                    className="p-1.5 rounded-xl text-stone-400 hover:text-red-500"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </motion.div>
-            ))}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startEditingTask(task)}
+                          title={t.editTaskTooltip}
+                          className="p-1.5 rounded-xl bg-stone-100 dark:bg-white/10 text-[#5C3A21] dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-purple-800 border border-stone-300 dark:border-purple-700 transition"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            flushPendingDiary();
+                            SoundService.playCookieCrunch();
+                            onFocusTaskInPomodoro(task.text);
+                          }}
+                          title={t.focusTaskTooltip}
+                          className="p-1.5 rounded-xl bg-amber-100 dark:bg-purple-900/70 text-[#5C3A21] dark:text-amber-200 hover:bg-amber-200 dark:hover:bg-purple-800 border border-[#5C3A21]/40 dark:border-amber-400/50 transition"
+                        >
+                          <Timer className="w-3.5 h-3.5" />
+                        </button>
+                        <a
+                          href={PlannerService.buildGoogleCalendarUrl(task, dayData.dateKey)}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={t.gcalSync}
+                          className="p-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900 border border-blue-200 dark:border-blue-700 text-xs font-bold inline-flex items-center gap-1"
+                        >
+                          <Calendar className="w-3.5 h-3.5" />
+                        </a>
+                        <button
+                          onClick={() => deleteTask(task.id)}
+                          className="p-1.5 rounded-xl text-stone-400 hover:text-red-500"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </motion.div>
+              );
+            })}
           </div>
         </div>
 
