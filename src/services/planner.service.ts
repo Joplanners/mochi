@@ -13,6 +13,8 @@ const LOCAL_PREFIX = 'mochi_planner_v1';
 const LOCAL_USERS_KEY = 'mochi_users_pins_v1';
 const SESSION_PIN_KEY = 'mochi_active_pin_v1';
 
+const PLANNER_DB_API = '/api/planner-db';
+
 const getActiveCloudPin = (): string => {
   try {
     return localStorage.getItem(SESSION_PIN_KEY) || '';
@@ -29,6 +31,29 @@ const setActiveCloudPin = (pin: string) => {
     // Ignorar si storage no está disponible
   }
 };
+
+// Normaliza comidas guardadas en versiones anteriores (texto traducido) a IDs neutros (EN/ES seguros)
+export function normalizeMealIds(meals: string[] = []): string[] {
+  const map: Record<string, string> = {
+    breakfast: 'breakfast',
+    'breakfast 🥞': 'breakfast',
+    'desayuno 🥞': 'breakfast',
+    lunch: 'lunch',
+    'lunch 🍱': 'lunch',
+    'almuerzo 🍱': 'lunch',
+    snack: 'snack',
+    'snack 🍓': 'snack',
+    dinner: 'dinner',
+    'dinner 🍜': 'dinner',
+    'cena 🍜': 'dinner',
+  };
+  const set = new Set<string>();
+  meals.forEach((m) => {
+    const key = map[String(m || '').trim().toLowerCase()];
+    if (key) set.add(key);
+  });
+  return Array.from(set);
+}
 
 // Caché en memoria para no repetir llamadas idénticas a la IA y proteger créditos
 const aiAdviceCache = new Map<string, string>();
@@ -47,7 +72,7 @@ const DEMO_DAYS_FALLBACK: Record<string, DayData> = {
     dateKey: '2026-12-15',
     diaryText: 'Testing Mochi Kawaii Planner! Smart Stickers + Lo-Fi music make planning so cozy.',
     waterGlasses: 0,
-    mealsLogged: ['Breakfast 🥞'],
+    mealsLogged: ['breakfast'],
     tasks: [
       {
         id: 'demo-task-1',
@@ -81,7 +106,7 @@ const DEMO_DAYS_FALLBACK: Record<string, DayData> = {
     dateKey: '2026-12-25',
     diaryText: 'Merry Christmas! Trying to sneak in one tiny task to see Mochi react.',
     waterGlasses: 6,
-    mealsLogged: ['Breakfast 🥞', 'Lunch 🍱'],
+    mealsLogged: ['breakfast', 'lunch'],
     tasks: [
       {
         id: 'demo-xmas-1',
@@ -101,6 +126,8 @@ const DEMO_DAYS_FALLBACK: Record<string, DayData> = {
 export interface AuthResult {
   ok: boolean;
   userId?: string;
+  cloudOnline?: boolean;
+  migratedCount?: number;
   code?: 'INVALID_ID' | 'INVALID_PIN' | 'ID_TAKEN' | 'NOT_FOUND' | 'WRONG_PIN';
 }
 
@@ -169,7 +196,34 @@ export const PlannerService = {
     });
   },
 
-  // Registro con validación estricta de ID único (impide que existan 2 "jackie")
+  // Sube automáticamente los días escritos en Modo Libre Local a una nueva cuenta Cloud
+  async migrateLocalDaysToCloud(targetUserId: string): Promise<number> {
+    const localPrefix = `${LOCAL_PREFIX}_local_`;
+    let migrated = 0;
+
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(localPrefix)) continue;
+      try {
+        const day: DayData = JSON.parse(localStorage.getItem(key) || '{}');
+        const hasContent =
+          day.dateKey &&
+          (day.tasks?.length || day.floatingStickers?.length || day.waterGlasses || day.diaryText?.trim());
+        if (hasContent) {
+          const normalized: DayData = {
+            ...day,
+            mealsLogged: normalizeMealIds(day.mealsLogged),
+          };
+          await this.saveDay(targetUserId, normalized, 'cloud');
+          migrated += 1;
+        }
+      } catch {
+        // Ignorar entradas inválidas
+      }
+    }
+    return migrated;
+  },
+
   async registerCloudUser(userId: string, pinCode: string): Promise<AuthResult> {
     const cleanId = userId.trim().toLowerCase();
     const cleanPin = pinCode.trim();
@@ -178,7 +232,7 @@ export const PlannerService = {
     if (cleanPin.length < 4 || cleanPin.length > 32) return { ok: false, code: 'INVALID_PIN' };
 
     try {
-      const res = await fetch('/.netlify/functions/planner-db', {
+      const res = await fetch(PLANNER_DB_API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'register', userId: cleanId, pinCode: cleanPin }),
@@ -187,28 +241,29 @@ export const PlannerService = {
       if (!json.fallbackLocal) {
         if (json.ok) {
           setActiveCloudPin(cleanPin);
-          return { ok: true, userId: cleanId };
+          const migratedCount = await this.migrateLocalDaysToCloud(cleanId);
+          return { ok: true, userId: cleanId, cloudOnline: true, migratedCount };
         }
-        return { ok: false, code: json.code || 'ID_TAKEN' };
+        return { ok: false, code: json.code || 'ID_TAKEN', cloudOnline: true };
       }
     } catch {
-      // Fallback local cuando corre solo con Vite sin Netlify Functions
+      // Fallback local en Vite puro
     }
 
     const rawUsers = localStorage.getItem(LOCAL_USERS_KEY);
     const usersMap: Record<string, string> = rawUsers ? JSON.parse(rawUsers) : { 'mochi-demo': '1234' };
 
     if (usersMap[cleanId]) {
-      return { ok: false, code: 'ID_TAKEN' };
+      return { ok: false, code: 'ID_TAKEN', cloudOnline: false };
     }
 
     usersMap[cleanId] = cleanPin;
     localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(usersMap));
     setActiveCloudPin(cleanPin);
-    return { ok: true, userId: cleanId };
+    const migratedCount = await this.migrateLocalDaysToCloud(cleanId);
+    return { ok: true, userId: cleanId, cloudOnline: false, migratedCount };
   },
 
-  // Inicio de sesión validando existencia de ID y coincidencia de PIN
   async loginCloudUser(userId: string, pinCode: string): Promise<AuthResult> {
     const cleanId = userId.trim().toLowerCase();
     const cleanPin = pinCode.trim();
@@ -221,7 +276,7 @@ export const PlannerService = {
     }
 
     try {
-      const res = await fetch('/.netlify/functions/planner-db', {
+      const res = await fetch(PLANNER_DB_API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'login', userId: cleanId, pinCode: cleanPin }),
@@ -230,9 +285,9 @@ export const PlannerService = {
       if (!json.fallbackLocal) {
         if (json.ok) {
           setActiveCloudPin(cleanPin);
-          return { ok: true, userId: cleanId };
+          return { ok: true, userId: cleanId, cloudOnline: true };
         }
-        return { ok: false, code: json.code || 'WRONG_PIN' };
+        return { ok: false, code: json.code || 'WRONG_PIN', cloudOnline: true };
       }
     } catch {
       // Fallback local
@@ -242,14 +297,14 @@ export const PlannerService = {
     const usersMap: Record<string, string> = rawUsers ? JSON.parse(rawUsers) : { 'mochi-demo': '1234' };
 
     if (!usersMap[cleanId]) {
-      return { ok: false, code: 'NOT_FOUND' };
+      return { ok: false, code: 'NOT_FOUND', cloudOnline: false };
     }
     if (usersMap[cleanId] !== cleanPin) {
-      return { ok: false, code: 'WRONG_PIN' };
+      return { ok: false, code: 'WRONG_PIN', cloudOnline: false };
     }
 
     setActiveCloudPin(cleanPin);
-    return { ok: true, userId: cleanId };
+    return { ok: true, userId: cleanId, cloudOnline: false };
   },
 
   clearCloudSession(): void {
@@ -263,7 +318,7 @@ export const PlannerService = {
 
     const localKey = `${LOCAL_PREFIX}_${userId}_${dateKey}`;
     const localRaw = localStorage.getItem(localKey);
-    const defaultDay: DayData = localRaw
+    const parsedLocal: DayData = localRaw
       ? JSON.parse(localRaw)
       : {
           dateKey,
@@ -274,7 +329,11 @@ export const PlannerService = {
           floatingStickers: [],
         };
 
-    // En Modo Libre Local no consultamos PostgreSQL (0 fricción y 0 gasto de cómputo)
+    const defaultDay: DayData = {
+      ...parsedLocal,
+      mealsLogged: normalizeMealIds(parsedLocal.mealsLogged),
+    };
+
     if (syncMode === 'local') {
       return defaultDay;
     }
@@ -282,17 +341,21 @@ export const PlannerService = {
     try {
       const pin = getActiveCloudPin() || (userId === 'mochi-demo' ? '1234' : '');
       const res = await fetch(
-        `/.netlify/functions/planner-db?userId=${encodeURIComponent(userId)}&dateKey=${encodeURIComponent(dateKey)}`,
+        `${PLANNER_DB_API}?userId=${encodeURIComponent(userId)}&dateKey=${encodeURIComponent(dateKey)}`,
         { headers: pin ? { 'x-mochi-pin': pin } : undefined }
       );
       if (res.ok) {
         const json = await res.json();
         if (json.data) {
+          // Para mochi-demo, si el usuario ya editó localmente en su navegador, mantenemos sus ediciones locales
+          if (userId === 'mochi-demo' && localRaw) {
+            return defaultDay;
+          }
           const merged: DayData = {
             dateKey,
             diaryText: json.data.diary_text || '',
             waterGlasses: json.data.water_glasses || 0,
-            mealsLogged: json.data.meals_logged || [],
+            mealsLogged: normalizeMealIds(json.data.meals_logged || []),
             tasks: json.data.tasks || [],
             floatingStickers: json.data.floating_stickers || [],
           };
@@ -306,15 +369,18 @@ export const PlannerService = {
     return defaultDay;
   },
 
-  async loadMonthSummaries(userId: string, syncMode: SyncMode): Promise<Record<string, DaySummary>> {
+  async loadMonthSummaries(
+    userId: string,
+    syncMode: SyncMode
+  ): Promise<{ summaries: Record<string, DaySummary>; cloudOnline: boolean }> {
     if (userId === 'mochi-demo') {
       this.seedLocalDemoIfNeeded();
     }
 
     const summaries: Record<string, DaySummary> = {};
     const prefix = `${LOCAL_PREFIX}_${userId}_`;
+    let cloudOnline = false;
 
-    // Leer días guardados en localStorage
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (key && key.startsWith(prefix)) {
@@ -332,11 +398,12 @@ export const PlannerService = {
     if (syncMode === 'cloud') {
       try {
         const pin = getActiveCloudPin() || (userId === 'mochi-demo' ? '1234' : '');
-        const res = await fetch(`/.netlify/functions/planner-db?userId=${encodeURIComponent(userId)}`, {
+        const res = await fetch(`${PLANNER_DB_API}?userId=${encodeURIComponent(userId)}`, {
           headers: pin ? { 'x-mochi-pin': pin } : undefined,
         });
         if (res.ok) {
           const json = await res.json();
+          if (json.cloudOnline) cloudOnline = true;
           if (Array.isArray(json.days)) {
             json.days.forEach((row: any) => {
               const tasks: PlannerTask[] = Array.isArray(row.tasks) ? row.tasks : [];
@@ -356,24 +423,29 @@ export const PlannerService = {
       }
     }
 
-    return summaries;
+    return { summaries, cloudOnline };
   },
 
   async saveDay(userId: string, dayData: DayData, syncMode: SyncMode): Promise<void> {
-    const localKey = `${LOCAL_PREFIX}_${userId}_${dayData.dateKey}`;
-    localStorage.setItem(localKey, JSON.stringify(dayData));
+    const cleanDay: DayData = {
+      ...dayData,
+      mealsLogged: normalizeMealIds(dayData.mealsLogged),
+    };
+    const localKey = `${LOCAL_PREFIX}_${userId}_${cleanDay.dateKey}`;
+    localStorage.setItem(localKey, JSON.stringify(cleanDay));
 
-    if (syncMode === 'local') return;
+    // En modo local o en mochi-demo (solo lectura remota) no gastamos llamadas a PostgreSQL
+    if (syncMode === 'local' || userId === 'mochi-demo') return;
 
     try {
-      const pin = getActiveCloudPin() || (userId === 'mochi-demo' ? '1234' : '');
-      await fetch('/.netlify/functions/planner-db', {
+      const pin = getActiveCloudPin();
+      await fetch(PLANNER_DB_API, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(pin ? { 'x-mochi-pin': pin } : {}),
         },
-        body: JSON.stringify({ action: 'save_day', userId, dayData }),
+        body: JSON.stringify({ action: 'save_day', userId, dayData: cleanDay }),
       });
     } catch {
       // Guardado local garantizado
@@ -388,7 +460,6 @@ export const PlannerService = {
     return [...tasks].sort((a, b) => getWeight(b.stickerCategory) - getWeight(a.stickerCategory));
   },
 
-  // Llama a /api/ai-cat-brain (Netlify AI Gateway + Rate Limit) con caché local para ahorrar créditos
   async askGeminiCatBrain(
     tasks: PlannerTask[],
     lang: Language,
@@ -428,7 +499,6 @@ export const PlannerService = {
       : `Meow! I sorted your notes placing your ${urgentCount} urgent 🔥 tasks first!${waterGlasses === 0 ? " Don't forget a sip of water 💧!" : ''}`;
   },
 
-  // Entrada mágica con IA: convierte texto libre en tareas con horarios y Smart Stickers
   async parseNaturalTasks(
     rawText: string,
     lang: Language
@@ -482,7 +552,6 @@ export const PlannerService = {
     };
   },
 
-  // Asistente IA de Entregas / Informes (con caché local para cuidar créditos)
   async askDeliverableHelp(
     taskTitle: string,
     userContext: string,
@@ -513,7 +582,7 @@ export const PlannerService = {
         }
       }
     } catch {
-      // Fallback local inteligente (0 créditos)
+      // Fallback local inteligente
     }
 
     const topic = cleanCtx ? `${cleanTitle} (${cleanCtx})` : cleanTitle;

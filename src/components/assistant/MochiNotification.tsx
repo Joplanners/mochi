@@ -98,8 +98,9 @@ export function buildSmartAlerts(
   timedPending.slice(0, 2).forEach((task) => {
     const isUrgent = task.stickerCategory === 'urgent';
     const relTag = task.dueTime ? formatRelativeTimeTag(dayData.dateKey, task.dueTime, now, lang) : '';
+    const isDueRightNow = relTag.includes(copy.startingNow);
     alerts.push({
-      id: `sched-${task.id}-${task.dueTime}`,
+      id: `sched-${task.id}-${task.dueTime}-${isDueRightNow ? 'now' : 'upcoming'}`,
       kind: 'schedule',
       title: isUrgent
         ? `${copy.urgentSchedTitle} ${task.dueTime}${relTag} 🔥`

@@ -7,7 +7,7 @@ import { KawaiiWaterGlass } from '../../assets/svg/KawaiiWaterGlass';
 import { PlannerService } from '../../services/planner.service';
 import { SoundService } from '../../services/sound.service';
 import { KawaiiButton } from '../ui/KawaiiButton';
-import { Calendar, CheckCircle2, Circle, Droplets, Sparkles, Trash2, Utensils, Bell, Wand2 } from 'lucide-react';
+import { Calendar, CheckCircle2, Circle, Droplets, Sparkles, Trash2, Utensils, Bell, Wand2, Timer } from 'lucide-react';
 
 interface DailyWorkspaceProps {
   lang: Language;
@@ -16,6 +16,7 @@ interface DailyWorkspaceProps {
   onUpdateDay: (updated: DayData, triggerStepAsk?: boolean) => void;
   onAskAiPrioritize: () => void;
   onMagicParseTasks: (rawText: string) => Promise<void>;
+  onFocusTaskInPomodoro: (taskTitle: string) => void;
   onBack: () => void;
 }
 
@@ -26,6 +27,7 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
   onUpdateDay,
   onAskAiPrioritize,
   onMagicParseTasks,
+  onFocusTaskInPomodoro,
   onBack,
 }) => {
   const t = TRANSLATIONS[lang];
@@ -39,22 +41,40 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
   const [localDiary, setLocalDiary] = useState(dayData.diaryText);
   const diaryTimerRef = useRef<number | null>(null);
   const latestDayRef = useRef<DayData>(dayData);
+  const latestDiaryRef = useRef<string>(localDiary);
+  const dirtyDiaryRef = useRef<boolean>(false);
   latestDayRef.current = dayData;
+  latestDiaryRef.current = localDiary;
+
+  const flushPendingDiary = () => {
+    if (diaryTimerRef.current) {
+      clearTimeout(diaryTimerRef.current);
+      diaryTimerRef.current = null;
+    }
+    if (dirtyDiaryRef.current) {
+      dirtyDiaryRef.current = false;
+      onUpdateDay({ ...latestDayRef.current, diaryText: latestDiaryRef.current }, false);
+    }
+  };
 
   useEffect(() => {
     setLocalDiary(dayData.diaryText);
+    dirtyDiaryRef.current = false;
   }, [dayData.dateKey, dayData.diaryText]);
 
   useEffect(() => {
     return () => {
-      if (diaryTimerRef.current) clearTimeout(diaryTimerRef.current);
+      flushPendingDiary();
     };
   }, []);
 
   const handleDiaryChange = (value: string) => {
     setLocalDiary(value);
+    dirtyDiaryRef.current = true;
     if (diaryTimerRef.current) clearTimeout(diaryTimerRef.current);
     diaryTimerRef.current = window.setTimeout(() => {
+      dirtyDiaryRef.current = false;
+      diaryTimerRef.current = null;
       onUpdateDay({ ...latestDayRef.current, diaryText: value }, true);
     }, 1200);
   };
@@ -188,6 +208,7 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 bg-[#FFFDF9] dark:bg-[#1E1B2E] border-4 border-[#5C3A21] dark:border-amber-400 text-[#4A2E1B] dark:text-amber-50 rounded-3xl p-4 shadow-[6px_6px_0px_#5C3A21] dark:shadow-[6px_6px_0px_#7C3AED] transition-colors">
         <button
           onClick={() => {
+            flushPendingDiary();
             SoundService.playSoftClick();
             onBack();
           }}
@@ -386,6 +407,18 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      flushPendingDiary();
+                      SoundService.playCookieCrunch();
+                      onFocusTaskInPomodoro(task.text);
+                    }}
+                    title={t.focusTaskTooltip}
+                    className="p-1.5 rounded-xl bg-amber-100 dark:bg-purple-900/70 text-[#5C3A21] dark:text-amber-200 hover:bg-amber-200 dark:hover:bg-purple-800 border border-[#5C3A21]/40 dark:border-amber-400/50 transition"
+                  >
+                    <Timer className="w-3.5 h-3.5" />
+                  </button>
                   <a
                     href={PlannerService.buildGoogleCalendarUrl(task, dayData.dateKey)}
                     target="_blank"
@@ -483,18 +516,18 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
               </p>
               <div className="flex flex-wrap gap-2">
                 {t.mealOptions.map((meal) => {
-                  const active = dayData.mealsLogged.includes(meal);
+                  const active = dayData.mealsLogged.includes(meal.id);
                   return (
                     <button
-                      key={meal}
-                      onClick={() => toggleMeal(meal)}
+                      key={meal.id}
+                      onClick={() => toggleMeal(meal.id)}
                       className={`px-3 py-1.5 rounded-xl border-2 text-xs font-bold transition ${
                         active
                           ? 'bg-amber-300 border-[#5C3A21] dark:border-amber-400 text-[#5C3A21] shadow-[2px_2px_0px_#5C3A21]'
                           : 'bg-stone-50 dark:bg-[#13111C] border-stone-200 dark:border-purple-800 text-stone-500 dark:text-stone-300'
                       }`}
                     >
-                      {meal}
+                      {meal.label}
                     </button>
                   );
                 })}

@@ -10,9 +10,16 @@ import { KawaiiButton } from '../ui/KawaiiButton';
 interface PomodoroViewProps {
   lang: Language;
   pomodoro: PomodoroController;
+  focusedTaskTitle?: string | null;
+  onClearFocusedTask?: () => void;
 }
 
-export const PomodoroView: React.FC<PomodoroViewProps> = ({ lang, pomodoro }) => {
+export const PomodoroView: React.FC<PomodoroViewProps> = ({
+  lang,
+  pomodoro,
+  focusedTaskTitle,
+  onClearFocusedTask,
+}) => {
   const t = TRANSLATIONS[lang].pomodoro;
   const {
     totalSeconds,
@@ -46,6 +53,23 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({ lang, pomodoro }) =>
           🍅 {t.sessionsToday}: <span className="text-orange-600 dark:text-amber-300">{sessionsCompleted}</span>
         </div>
       </div>
+
+      {focusedTaskTitle && (
+        <div className="mb-4 px-4 py-2.5 rounded-2xl bg-amber-100/90 dark:bg-[#13111C] border-2 border-[#5C3A21] dark:border-amber-400 flex items-center justify-between gap-2">
+          <p className="text-xs sm:text-sm font-black text-[#5C3A21] dark:text-amber-200 truncate">
+            🎯 {t.focusingOn}: <span className="font-bold text-[#4A2E1B] dark:text-amber-50">{focusedTaskTitle}</span>
+          </p>
+          {onClearFocusedTask && (
+            <button
+              type="button"
+              onClick={onClearFocusedTask}
+              className="text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-white/80 dark:bg-white/10 hover:bg-white dark:hover:bg-white/20 shrink-0"
+            >
+              {t.clearFocus}
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-col items-center">
         <div className="relative w-[260px] h-[260px] flex items-center justify-center">

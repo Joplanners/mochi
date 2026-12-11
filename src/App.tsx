@@ -75,12 +75,15 @@ export const App: React.FC = () => {
   const [userId, setUserId] = useState<string>(
     initialPrefs.syncMode === 'cloud' && initialPrefs.userId ? initialPrefs.userId : 'local'
   );
+  const [cloudOnline, setCloudOnline] = useState<boolean>(false);
 
   const [year, setYear] = useState<number>(() => new Date().getFullYear());
   const [month, setMonth] = useState<number>(() => new Date().getMonth());
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [currentDayData, setCurrentDayData] = useState<DayData | null>(null);
+  const [todayData, setTodayData] = useState<DayData | null>(null);
   const [daySummaries, setDaySummaries] = useState<Record<string, DaySummary>>({});
+  const [focusedTaskTitle, setFocusedTaskTitle] = useState<string | null>(null);
 
   const [guideStep, setGuideStep] = useState<GuideStep>('WELCOME');
   const [catMood, setCatMood] = useState<CatMood>('talking');
@@ -112,7 +115,13 @@ export const App: React.FC = () => {
   }, [lang, darkMode, syncMode, userId]);
 
   useEffect(() => {
-    PlannerService.loadMonthSummaries(userId, syncMode).then(setDaySummaries);
+    PlannerService.loadMonthSummaries(userId, syncMode).then(({ summaries, cloudOnline: online }) => {
+      setDaySummaries(summaries);
+      setCloudOnline(online);
+    });
+    // Carga también el día de Hoy en segundo plano para que Notificación Michi vigile en todas las vistas
+    const todayKey = getLocalTodayKey();
+    PlannerService.loadDay(userId, todayKey, syncMode).then(setTodayData);
   }, [userId, syncMode]);
 
   useEffect(() => {
@@ -141,11 +150,43 @@ export const App: React.FC = () => {
     }
   }, [showIntro, guideStep]);
 
-  const handleSelectDay = async (dateKey: string) => {
+  const handleSelectDay = async (dateKey: string, seedChristmasIfEmpty = false) => {
     SoundService.playSoftClick();
     setSelectedDateKey(dateKey);
-    const loaded = await PlannerService.loadDay(userId, dateKey, syncMode);
+    let loaded = await PlannerService.loadDay(userId, dateKey, syncMode);
+
+    // Si pulsa el atajo de Navidad y su 25 Dic está vacío, precargamos 1 tarea navideña para disparar la reacción
+    if (seedChristmasIfEmpty && loaded.tasks.length === 0) {
+      loaded = {
+        ...loaded,
+        tasks: [
+          {
+            id: `xmas-sample-${Date.now()}`,
+            text: t.christmasSampleTask,
+            dueTime: '11:00',
+            completed: false,
+            stickerId: 'stk-fire',
+            stickerCategory: 'urgent',
+          },
+        ],
+      };
+      await PlannerService.saveDay(userId, loaded, syncMode);
+      setDaySummaries((prev) => ({
+        ...prev,
+        [dateKey]: {
+          dateKey,
+          taskCount: loaded.tasks.length,
+          urgentCount: 1,
+          stickerCount: loaded.floatingStickers.length,
+          waterGlasses: loaded.waterGlasses,
+        },
+      }));
+    }
+
     setCurrentDayData(loaded);
+    if (dateKey === getLocalTodayKey()) {
+      setTodayData(loaded);
+    }
 
     const holiday = getHolidayForDate(dateKey);
     if (holiday && loaded.tasks.length > 0) {
@@ -162,6 +203,9 @@ export const App: React.FC = () => {
 
   const handleUpdateDay = async (updated: DayData, triggerStepAsk = false) => {
     setCurrentDayData(updated);
+    if (updated.dateKey === getLocalTodayKey()) {
+      setTodayData(updated);
+    }
     setDaySummaries((prev) => ({
       ...prev,
       [updated.dateKey]: {
@@ -239,7 +283,8 @@ export const App: React.FC = () => {
     }
   };
 
-  const activeHoliday = selectedDateKey ? getHolidayForDate(selectedDateKey) : undefined;
+  const monitoredDayData = currentDayData || todayData;
+  const activeHoliday = monitoredDayData ? getHolidayForDate(monitoredDayData.dateKey) : undefined;
   const activeHolidayTitle = activeHoliday
     ? lang === 'es'
       ? activeHoliday.nameEs
@@ -317,15 +362,27 @@ export const App: React.FC = () => {
                 onUpdateDay={handleUpdateDay}
                 onAskAiPrioritize={handleAskAiPrioritize}
                 onMagicParseTasks={handleMagicParseTasks}
+                onFocusTaskInPomodoro={(title) => {
+                  setFocusedTaskTitle(title);
+                  setActiveView('pomodoro');
+                }}
                 onBack={() => {
                   setSelectedDateKey(null);
+                  setCurrentDayData(null);
                   setMsgSource('none');
                   setCustomCatMsg(null);
                 }}
               />
             ))}
 
-          {activeView === 'pomodoro' && <PomodoroView lang={lang} pomodoro={pomodoro} />}
+          {activeView === 'pomodoro' && (
+            <PomodoroView
+              lang={lang}
+              pomodoro={pomodoro}
+              focusedTaskTitle={focusedTaskTitle}
+              onClearFocusedTask={() => setFocusedTaskTitle(null)}
+            />
+          )}
 
           {activeView === 'calculators' && (
             <WorkCalculatorsView
@@ -355,7 +412,7 @@ export const App: React.FC = () => {
           step={guideStep}
           customMessage={customCatMsg}
           mood={catMood}
-          dayData={currentDayData}
+          dayData={monitoredDayData}
           holidayTitle={activeHolidayTitle}
           onConfirmDayDone={() => {
             SoundService.playCookieCrunch();
@@ -388,10 +445,12 @@ export const App: React.FC = () => {
           isOpen={isUserModalOpen}
           lang={lang}
           syncMode={syncMode}
+          cloudOnline={cloudOnline}
           currentUserId={userId}
-          onConnectCloud={(newId) => {
+          onConnectCloud={(newId, isOnline) => {
             setSyncMode('cloud');
             setUserId(newId);
+            setCloudOnline(isOnline);
             setSelectedDateKey(null);
             setCurrentDayData(null);
           }}
@@ -399,6 +458,7 @@ export const App: React.FC = () => {
             PlannerService.clearCloudSession();
             setSyncMode('local');
             setUserId('local');
+            setCloudOnline(false);
             setSelectedDateKey(null);
             setCurrentDayData(null);
           }}

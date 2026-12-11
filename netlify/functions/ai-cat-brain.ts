@@ -100,9 +100,8 @@ export default async (req: Request, _context: Context) => {
 
     const rawText = typeof body.rawText === 'string' ? body.rawText.trim().slice(0, 400) : '';
 
-    // Soporta Netlify AI Gateway automáticamente (sin API Key manual) o GEMINI_API_KEY si el usuario la define
-    const manualKey = process.env.GEMINI_API_KEY;
-    const ai = manualKey ? new GoogleGenAI({ apiKey: manualKey }) : new GoogleGenAI({});
+    // Netlify AI Gateway inyecta automáticamente GEMINI_API_KEY y GOOGLE_GEMINI_BASE_URL
+    const ai = new GoogleGenAI({});
     const model = 'gemini-flash-lite-latest';
 
     if (mode === 'parse_tasks') {

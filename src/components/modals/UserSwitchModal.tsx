@@ -9,8 +9,9 @@ interface UserSwitchModalProps {
   isOpen: boolean;
   lang: Language;
   syncMode: SyncMode;
+  cloudOnline: boolean;
   currentUserId: string;
-  onConnectCloud: (userId: string) => void;
+  onConnectCloud: (userId: string, cloudOnline: boolean) => void;
   onUseLocalMode: () => void;
   onClose: () => void;
 }
@@ -19,6 +20,7 @@ export const UserSwitchModal: React.FC<UserSwitchModalProps> = ({
   isOpen,
   lang,
   syncMode,
+  cloudOnline,
   currentUserId,
   onConnectCloud,
   onUseLocalMode,
@@ -78,16 +80,16 @@ export const UserSwitchModal: React.FC<UserSwitchModalProps> = ({
     }
 
     SoundService.playCookieCrunch();
-    onConnectCloud(result.userId);
+    onConnectCloud(result.userId, Boolean(result.cloudOnline));
     onClose();
   };
 
   const handleLoadDemo = async () => {
     SoundService.playCookieCrunch();
     setLoading(true);
-    await PlannerService.loginCloudUser('mochi-demo', '1234');
+    const res = await PlannerService.loginCloudUser('mochi-demo', '1234');
     setLoading(false);
-    onConnectCloud('mochi-demo');
+    onConnectCloud('mochi-demo', Boolean(res.cloudOnline));
     onClose();
   };
 
@@ -117,7 +119,8 @@ export const UserSwitchModal: React.FC<UserSwitchModalProps> = ({
           <p className="font-extrabold flex items-center gap-1.5 text-[#5C3A21] dark:text-amber-200 mb-1">
             {syncMode === 'cloud' ? (
               <>
-                <Cloud className="w-4 h-4 text-emerald-500" /> {a.cloudActive} @{currentUserId}
+                <Cloud className={`w-4 h-4 ${cloudOnline ? 'text-emerald-500' : 'text-amber-500'}`} />
+                {cloudOnline ? a.cloudActive : a.cloudLocalFallback} @{currentUserId}
               </>
             ) : (
               <>
@@ -125,7 +128,14 @@ export const UserSwitchModal: React.FC<UserSwitchModalProps> = ({
               </>
             )}
           </p>
-          <p className="text-[11px] text-stone-600 dark:text-purple-200 leading-snug">{a.infoDesc}</p>
+          <p className="text-[11px] text-stone-600 dark:text-purple-200 leading-snug">
+            {syncMode === 'cloud' && currentUserId === 'mochi-demo' ? a.demoReadOnlyNote : a.infoDesc}
+          </p>
+          {authTab === 'register' && syncMode === 'local' && (
+            <p className="text-[11px] font-bold text-orange-700 dark:text-amber-300 mt-1">
+              ✨ {a.migratedNote}
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-2 mb-4">

@@ -9,7 +9,7 @@ interface MonthlyCalendarProps {
   lang: Language;
   daySummaries: Record<string, DaySummary>;
   onChangeMonth: (newYear: number, newMonth: number) => void;
-  onSelectDay: (dateKey: string) => void;
+  onSelectDay: (dateKey: string, seedChristmasIfEmpty?: boolean) => void;
 }
 
 export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
@@ -64,7 +64,7 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
             <button
               onClick={() => {
                 onChangeMonth(year, 11);
-                onSelectDay(`${year}-12-25`);
+                onSelectDay(`${year}-12-25`, true);
               }}
               className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-pink-100 dark:bg-pink-950 text-pink-700 dark:text-pink-300 border border-pink-300 dark:border-pink-500 hover:scale-105 transition"
             >
