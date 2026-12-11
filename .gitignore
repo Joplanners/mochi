@@ -1,0 +1,19 @@
+# Dependencies
+node_modules
+
+# Build outputs
+dist
+.netlify
+
+# Environment variables (NEVER commit secrets!)
+.env
+.env.*
+!.env.example
+
+# Scratchpads / local drafts
+BLUEPRINT.md
+
+# Logs & OS files
+npm-debug.log*
+.DS_Store
+Thumbs.db
