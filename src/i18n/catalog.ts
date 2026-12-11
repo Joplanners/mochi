@@ -34,7 +34,7 @@ export const HOLIDAYS: HolidayDef[] = [
     monthDay: '02-14',
     nameEn: "Valentine's Day",
     nameEs: 'San Valentín',
-    catSassyReactionEn: "It's Valentine's Day! Save some time for self-love (and petting orange cats)! 💌",
-    catSassyReactionEs: '¡Hoy es San Valentín! Deja tiempo para quererte mucho (y acariciar gatitos naranjas). 💌',
+    catSassyReactionEn: "Happy Valentine's Day! 💖✨ Don't forget to celebrate love, self-care, and cozy moments today! 💕🐱",
+    catSassyReactionEs: '¡Feliz Día del Amor! 💖✨ Recuerda darte cariño, celebrar con quienes quieres y disfrutar este día 💕🐱',
   },
 ];

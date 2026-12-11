@@ -41,7 +41,13 @@ interface SavedPrefs {
 function readSavedPrefs(): SavedPrefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    return raw ? JSON.parse(raw) : {};
+    const parsed: SavedPrefs = raw ? JSON.parse(raw) : {};
+    // Limpia cualquier sesión antigua de perfiles demo eliminados
+    if (parsed.userId === 'mochi-demo' || parsed.userId === 'judge-demo') {
+      parsed.syncMode = 'local';
+      parsed.userId = 'local';
+    }
+    return parsed;
   } catch {
     return {};
   }
@@ -189,7 +195,11 @@ export const App: React.FC = () => {
     }
 
     const holiday = getHolidayForDate(dateKey);
-    if (holiday && loaded.tasks.length > 0) {
+    if (holiday && holiday.monthDay === '02-14') {
+      setCatMood('happy');
+      setMsgSource('holiday');
+      setCustomCatMsg(lang === 'es' ? holiday.catSassyReactionEs : holiday.catSassyReactionEn);
+    } else if (holiday && loaded.tasks.length > 0) {
       setCatMood('shocked');
       setMsgSource('holiday');
       setCustomCatMsg(lang === 'es' ? holiday.catSassyReactionEs : holiday.catSassyReactionEn);
@@ -221,7 +231,7 @@ export const App: React.FC = () => {
 
     const holiday = getHolidayForDate(updated.dateKey);
     if (holiday && updated.tasks.length > 0) {
-      setCatMood('shocked');
+      setCatMood(holiday.monthDay === '02-14' ? 'happy' : 'shocked');
       setMsgSource('holiday');
       setCustomCatMsg(lang === 'es' ? holiday.catSassyReactionEs : holiday.catSassyReactionEn);
       if (triggerStepAsk && guideStep !== 'FREE_MODE') setGuideStep('ASK_FINISHED');
