@@ -36,9 +36,39 @@ const FIVE_MINUTES_MS = 5 * 60 * 1000;
 const DELIVERABLE_REGEX =
   /\b(entrega|informe|report|presentaci[oó]n|presentation|ensayo|essay|proyecto|project|tarea|homework|biolog[ií]a|biology|paper|proposal|propuesta|deck|pitch|investigaci[oó]n|research|tesis|trabajo|deliverable|build)\b/i;
 
+function formatRelativeTimeTag(dateKey: string, dueTime: string, now: Date, lang: Language): string {
+  const copy = TRANSLATIONS[lang].alerts;
+  const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+
+  if (dateKey !== localToday) return '';
+
+  const [hh, mm] = dueTime.split(':').map(Number);
+  if (Number.isNaN(hh) || Number.isNaN(mm)) return '';
+
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0);
+  const diffMin = Math.round((target.getTime() - now.getTime()) / 60000);
+
+  if (Math.abs(diffMin) <= 2) return ` (${copy.startingNow})`;
+  if (diffMin > 0) {
+    const hrs = Math.floor(diffMin / 60);
+    const rem = diffMin % 60;
+    const span = hrs > 0 ? `${hrs}h ${rem}m` : `${rem}m`;
+    return ` (${copy.inMinutesPrefix} ${span})`;
+  }
+
+  const pastMin = Math.abs(diffMin);
+  const hrs = Math.floor(pastMin / 60);
+  const rem = pastMin % 60;
+  const span = hrs > 0 ? `${hrs}h ${rem}m` : `${rem}m`;
+  return ` (${span} ${copy.overdueSuffix})`;
+}
+
 export function buildSmartAlerts(
   dayData: DayData | null,
   lang: Language,
+  now: Date,
   holidayTitle?: string
 ): MochiAlert[] {
   if (!dayData) return [];
@@ -67,15 +97,16 @@ export function buildSmartAlerts(
 
   timedPending.slice(0, 2).forEach((task) => {
     const isUrgent = task.stickerCategory === 'urgent';
+    const relTag = task.dueTime ? formatRelativeTimeTag(dayData.dateKey, task.dueTime, now, lang) : '';
     alerts.push({
       id: `sched-${task.id}-${task.dueTime}`,
       kind: 'schedule',
       title: isUrgent
-        ? `${copy.urgentSchedTitle} ${task.dueTime} 🔥`
-        : `${copy.schedTitle} ${task.dueTime} ⏰`,
+        ? `${copy.urgentSchedTitle} ${task.dueTime}${relTag} 🔥`
+        : `${copy.schedTitle} ${task.dueTime}${relTag} ⏰`,
       message: isUrgent
-        ? `${copy.urgentSchedMsgPrefix} ${task.dueTime}: "${task.text}" ${copy.urgentSchedMsgSuffix}`
-        : `${copy.urgentSchedMsgPrefix} ${task.dueTime}: "${task.text}" ${copy.schedMsgSuffix}`,
+        ? `${copy.urgentSchedMsgPrefix} ${task.dueTime}${relTag}: "${task.text}" ${copy.urgentSchedMsgSuffix}`
+        : `${copy.urgentSchedMsgPrefix} ${task.dueTime}${relTag}: "${task.text}" ${copy.schedMsgSuffix}`,
     });
   });
 
@@ -128,13 +159,20 @@ export const MochiNotification: React.FC<MochiNotificationProps> = ({
 }) => {
   const copy = TRANSLATIONS[lang].alerts;
   const [isOpen, setIsOpen] = useState(false);
+  const [clockNow, setClockNow] = useState<Date>(() => new Date());
   const [notifPermission, setNotifPermission] = useState<string>(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
   );
 
+  // Sincroniza el reloj local del dispositivo cada minuto para la cuenta regresiva relativa
+  useEffect(() => {
+    const ticker = window.setInterval(() => setClockNow(new Date()), 60 * 1000);
+    return () => clearInterval(ticker);
+  }, []);
+
   const rawAlerts = useMemo(
-    () => buildSmartAlerts(dayData, lang, holidayTitle),
-    [dayData, lang, holidayTitle]
+    () => buildSmartAlerts(dayData, lang, clockNow, holidayTitle),
+    [dayData, lang, clockNow, holidayTitle]
   );
 
   const alerts = useMemo(
@@ -239,10 +277,12 @@ export const MochiNotification: React.FC<MochiNotificationProps> = ({
           <Bell className="w-3.5 h-3.5" />
         )}
         {!compact && <span>{copy.btnLabel}</span>}
-        {!alertsMuted && alerts.length > 0 && (
+        {alerts.length > 0 && (
           <span
             className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black ${
-              hasUnread
+              alertsMuted
+                ? 'bg-stone-300 dark:bg-purple-800 text-stone-700 dark:text-amber-100'
+                : hasUnread
                 ? 'bg-amber-300 text-[#5C3A21]'
                 : 'bg-[#5C3A21] dark:bg-amber-400 text-white dark:text-[#13111C]'
             }`}

@@ -76,8 +76,8 @@ export const App: React.FC = () => {
     initialPrefs.syncMode === 'cloud' && initialPrefs.userId ? initialPrefs.userId : 'local'
   );
 
-  const [year] = useState<number>(2026);
-  const [month, setMonth] = useState<number>(11);
+  const [year, setYear] = useState<number>(() => new Date().getFullYear());
+  const [month, setMonth] = useState<number>(() => new Date().getMonth());
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [currentDayData, setCurrentDayData] = useState<DayData | null>(null);
   const [daySummaries, setDaySummaries] = useState<Record<string, DaySummary>>({});
@@ -302,9 +302,10 @@ export const App: React.FC = () => {
                 month={month}
                 lang={lang}
                 daySummaries={daySummaries}
-                onChangeMonth={(m) => {
+                onChangeMonth={(nextYear, nextMonth) => {
                   SoundService.playSoftClick();
-                  setMonth(m);
+                  setYear(nextYear);
+                  setMonth(nextMonth);
                 }}
                 onSelectDay={handleSelectDay}
               />
@@ -395,6 +396,7 @@ export const App: React.FC = () => {
             setCurrentDayData(null);
           }}
           onUseLocalMode={() => {
+            PlannerService.clearCloudSession();
             setSyncMode('local');
             setUserId('local');
             setSelectedDateKey(null);

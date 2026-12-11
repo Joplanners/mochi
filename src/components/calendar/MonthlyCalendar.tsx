@@ -8,7 +8,7 @@ interface MonthlyCalendarProps {
   month: number;
   lang: Language;
   daySummaries: Record<string, DaySummary>;
-  onChangeMonth: (newMonth: number) => void;
+  onChangeMonth: (newYear: number, newMonth: number) => void;
   onSelectDay: (dateKey: string) => void;
 }
 
@@ -36,11 +36,21 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
     return HOLIDAYS.find((h) => h.monthDay === `${m}-${d}`);
   };
 
+  const goPrevMonth = () => {
+    if (month === 0) onChangeMonth(year - 1, 11);
+    else onChangeMonth(year, month - 1);
+  };
+
+  const goNextMonth = () => {
+    if (month === 11) onChangeMonth(year + 1, 0);
+    else onChangeMonth(year, month + 1);
+  };
+
   return (
     <div className="bg-[#FFFDF9] dark:bg-[#1E1B2E] border-4 border-[#5C3A21] dark:border-amber-400 rounded-3xl p-5 shadow-[8px_8px_0px_#5C3A21] dark:shadow-[8px_8px_0px_#7C3AED] transition-colors">
       <div className="flex items-center justify-between mb-5">
         <button
-          onClick={() => onChangeMonth((month + 11) % 12)}
+          onClick={goPrevMonth}
           className="p-2 rounded-2xl bg-orange-100 dark:bg-purple-900/70 border-2 border-[#5C3A21] dark:border-amber-400 hover:scale-105 transition"
         >
           <ChevronLeft className="w-5 h-5 text-[#5C3A21] dark:text-amber-300" />
@@ -53,7 +63,7 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
           <div className="flex justify-center gap-2 mt-1">
             <button
               onClick={() => {
-                onChangeMonth(11);
+                onChangeMonth(year, 11);
                 onSelectDay(`${year}-12-25`);
               }}
               className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-pink-100 dark:bg-pink-950 text-pink-700 dark:text-pink-300 border border-pink-300 dark:border-pink-500 hover:scale-105 transition"
@@ -64,7 +74,7 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
         </div>
 
         <button
-          onClick={() => onChangeMonth((month + 1) % 12)}
+          onClick={goNextMonth}
           className="p-2 rounded-2xl bg-orange-100 dark:bg-purple-900/70 border-2 border-[#5C3A21] dark:border-amber-400 hover:scale-105 transition"
         >
           <ChevronRight className="w-5 h-5 text-[#5C3A21] dark:text-amber-300" />

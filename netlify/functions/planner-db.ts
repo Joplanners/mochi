@@ -134,12 +134,24 @@ export const handler: Handler = async (event) => {
     }
   };
 
+  const verifyUserPin = async (userId: string, providedPin: string): Promise<boolean> => {
+    const rows = await sql`
+      SELECT pin_code FROM kawaii_users WHERE user_id = ${userId}
+    `;
+    if (rows.length === 0) return false;
+    const storedPin = String(rows[0].pin_code || '');
+    const cleanPin = providedPin.trim();
+    if (!cleanPin) return false;
+    return storedPin === hashPin(cleanPin) || storedPin === cleanPin;
+  };
+
   try {
     await ensureSchema();
 
     if (event.httpMethod === 'GET') {
       const userId = (event.queryStringParameters?.userId || '').trim().toLowerCase();
       const dateKey = event.queryStringParameters?.dateKey;
+      const headerPin = event.headers['x-mochi-pin'] || event.headers['X-Mochi-Pin'] || '';
 
       if (!userId) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: 'Missing userId' }) };
@@ -147,6 +159,11 @@ export const handler: Handler = async (event) => {
 
       if (userId === 'mochi-demo') {
         await ensureDemoSeeded();
+      }
+
+      const authorized = await verifyUserPin(userId, headerPin);
+      if (!authorized) {
+        return { statusCode: 401, headers, body: JSON.stringify({ error: 'Unauthorized: invalid PIN' }) };
       }
 
       if (dateKey) {
@@ -233,8 +250,9 @@ export const handler: Handler = async (event) => {
         return { statusCode: 200, headers, body: JSON.stringify({ ok: true, userId: cleanId }) };
       }
 
-      // Guardar día (save_day)
+      // Guardar día (save_day) protegido con PIN
       const userId = String(body.userId || '').trim().toLowerCase();
+      const headerPin = event.headers['x-mochi-pin'] || event.headers['X-Mochi-Pin'] || String(body.pinCode || '');
       const dayData = body.dayData;
       if (!userId || !dayData?.dateKey) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid dayData payload' }) };
@@ -242,11 +260,11 @@ export const handler: Handler = async (event) => {
 
       if (userId === 'mochi-demo') {
         await ensureDemoSeeded();
-      } else {
-        const userExists = await sql`SELECT user_id FROM kawaii_users WHERE user_id = ${userId}`;
-        if (userExists.length === 0) {
-          return { statusCode: 403, headers, body: JSON.stringify({ error: 'Account not registered' }) };
-        }
+      }
+
+      const authorized = await verifyUserPin(userId, headerPin);
+      if (!authorized) {
+        return { statusCode: 401, headers, body: JSON.stringify({ error: 'Unauthorized: invalid PIN' }) };
       }
 
       await sql`

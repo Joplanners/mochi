@@ -11,6 +11,24 @@ import { SMART_STICKERS } from '../i18n/translations';
 
 const LOCAL_PREFIX = 'mochi_planner_v1';
 const LOCAL_USERS_KEY = 'mochi_users_pins_v1';
+const SESSION_PIN_KEY = 'mochi_active_pin_v1';
+
+const getActiveCloudPin = (): string => {
+  try {
+    return localStorage.getItem(SESSION_PIN_KEY) || '';
+  } catch {
+    return '';
+  }
+};
+
+const setActiveCloudPin = (pin: string) => {
+  try {
+    if (pin) localStorage.setItem(SESSION_PIN_KEY, pin);
+    else localStorage.removeItem(SESSION_PIN_KEY);
+  } catch {
+    // Ignorar si storage no está disponible
+  }
+};
 
 // Caché en memoria para no repetir llamadas idénticas a la IA y proteger créditos
 const aiAdviceCache = new Map<string, string>();
@@ -167,7 +185,11 @@ export const PlannerService = {
       });
       const json = await res.json();
       if (!json.fallbackLocal) {
-        return json.ok ? { ok: true, userId: cleanId } : { ok: false, code: json.code || 'ID_TAKEN' };
+        if (json.ok) {
+          setActiveCloudPin(cleanPin);
+          return { ok: true, userId: cleanId };
+        }
+        return { ok: false, code: json.code || 'ID_TAKEN' };
       }
     } catch {
       // Fallback local cuando corre solo con Vite sin Netlify Functions
@@ -182,6 +204,7 @@ export const PlannerService = {
 
     usersMap[cleanId] = cleanPin;
     localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(usersMap));
+    setActiveCloudPin(cleanPin);
     return { ok: true, userId: cleanId };
   },
 
@@ -205,7 +228,11 @@ export const PlannerService = {
       });
       const json = await res.json();
       if (!json.fallbackLocal) {
-        return json.ok ? { ok: true, userId: cleanId } : { ok: false, code: json.code || 'WRONG_PIN' };
+        if (json.ok) {
+          setActiveCloudPin(cleanPin);
+          return { ok: true, userId: cleanId };
+        }
+        return { ok: false, code: json.code || 'WRONG_PIN' };
       }
     } catch {
       // Fallback local
@@ -221,7 +248,12 @@ export const PlannerService = {
       return { ok: false, code: 'WRONG_PIN' };
     }
 
+    setActiveCloudPin(cleanPin);
     return { ok: true, userId: cleanId };
+  },
+
+  clearCloudSession(): void {
+    setActiveCloudPin('');
   },
 
   async loadDay(userId: string, dateKey: string, syncMode: SyncMode): Promise<DayData> {
@@ -248,8 +280,10 @@ export const PlannerService = {
     }
 
     try {
+      const pin = getActiveCloudPin() || (userId === 'mochi-demo' ? '1234' : '');
       const res = await fetch(
-        `/.netlify/functions/planner-db?userId=${encodeURIComponent(userId)}&dateKey=${encodeURIComponent(dateKey)}`
+        `/.netlify/functions/planner-db?userId=${encodeURIComponent(userId)}&dateKey=${encodeURIComponent(dateKey)}`,
+        { headers: pin ? { 'x-mochi-pin': pin } : undefined }
       );
       if (res.ok) {
         const json = await res.json();
@@ -297,7 +331,10 @@ export const PlannerService = {
 
     if (syncMode === 'cloud') {
       try {
-        const res = await fetch(`/.netlify/functions/planner-db?userId=${encodeURIComponent(userId)}`);
+        const pin = getActiveCloudPin() || (userId === 'mochi-demo' ? '1234' : '');
+        const res = await fetch(`/.netlify/functions/planner-db?userId=${encodeURIComponent(userId)}`, {
+          headers: pin ? { 'x-mochi-pin': pin } : undefined,
+        });
         if (res.ok) {
           const json = await res.json();
           if (Array.isArray(json.days)) {
@@ -329,9 +366,13 @@ export const PlannerService = {
     if (syncMode === 'local') return;
 
     try {
+      const pin = getActiveCloudPin() || (userId === 'mochi-demo' ? '1234' : '');
       await fetch('/.netlify/functions/planner-db', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(pin ? { 'x-mochi-pin': pin } : {}),
+        },
         body: JSON.stringify({ action: 'save_day', userId, dayData }),
       });
     } catch {
