@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { DayData, Language, PlacedSticker, PlannerTask, SmartStickerDef } from '../../types/planner.types';
 import { SMART_STICKERS, TRANSLATIONS } from '../../i18n/translations';
 import { StickerIcon } from '../../assets/svg/SmartStickers';
@@ -41,6 +41,24 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const [editTime, setEditTime] = useState('');
+  const [draggingStickerId, setDraggingStickerId] = useState<string | null>(null);
+  const [overTrash, setOverTrash] = useState(false);
+  const trashZoneRef = useRef<HTMLDivElement | null>(null);
+
+  const isPointOverTrash = (pageX: number, pageY: number): boolean => {
+    const el = trashZoneRef.current;
+    if (!el) return false;
+    const rect = el.getBoundingClientRect();
+    const clientX = pageX - window.scrollX;
+    const clientY = pageY - window.scrollY;
+    const pad = 32;
+    return (
+      clientX >= rect.left - pad &&
+      clientX <= rect.right + pad &&
+      clientY >= rect.top - pad &&
+      clientY <= rect.bottom + pad
+    );
+  };
 
   const [localDiary, setLocalDiary] = useState(dayData.diaryText);
   const diaryTimerRef = useRef<number | null>(null);
@@ -341,13 +359,40 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
             key={`${flt.instanceId}-${flt.x}-${flt.y}`}
             drag
             dragMomentum={false}
-            onDragEnd={(_, info) => handleStickerDragEnd(flt.instanceId, info.offset.x, info.offset.y)}
+            onDragStart={() => {
+              setDraggingStickerId(flt.instanceId);
+              setOverTrash(false);
+            }}
+            onDrag={(_, info) => {
+              setOverTrash(isPointOverTrash(info.point.x, info.point.y));
+            }}
+            onDragEnd={(_, info) => {
+              const shouldDelete = isPointOverTrash(info.point.x, info.point.y);
+              setDraggingStickerId(null);
+              setOverTrash(false);
+              if (shouldDelete) {
+                handleRemoveFloatingSticker(flt.instanceId);
+              } else {
+                handleStickerDragEnd(flt.instanceId, info.offset.x, info.offset.y);
+              }
+            }}
             onDoubleClick={() => handleRemoveFloatingSticker(flt.instanceId)}
             title={t.stickerDragHint}
             style={{ left: flt.x, top: flt.y, rotate: flt.rotation }}
-            className="absolute z-30"
+            className={`group absolute ${draggingStickerId === flt.instanceId ? 'z-50 scale-110' : 'z-30'}`}
           >
-            <StickerIcon stickerId={flt.stickerId} size={58} />
+            <StickerIcon stickerId={flt.stickerId} size={58} draggableCursor />
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleRemoveFloatingSticker(flt.instanceId);
+              }}
+              aria-label={t.stickerTrashDrop}
+              className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-red-500 text-white border-2 border-white shadow flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:scale-110"
+            >
+              <X className="w-3 h-3" />
+            </button>
           </motion.div>
         ))}
 
@@ -617,6 +662,30 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Basurero flotante estilo Instagram Stories al arrastrar un sticker */}
+      <AnimatePresence>
+        {draggingStickerId && (
+          <motion.div
+            ref={trashZoneRef}
+            initial={{ opacity: 0, y: 40, scale: 0.85 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              scale: overTrash ? 1.18 : 1,
+            }}
+            exit={{ opacity: 0, y: 40, scale: 0.85 }}
+            className={`fixed bottom-8 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex items-center gap-2 px-5 py-3 rounded-full border-4 font-black text-xs sm:text-sm shadow-2xl transition-colors ${
+              overTrash
+                ? 'bg-red-500 border-white text-white'
+                : 'bg-[#FFFDF9]/95 dark:bg-[#1E1B2E]/95 border-[#5C3A21] dark:border-amber-400 text-[#5C3A21] dark:text-amber-100'
+            }`}
+          >
+            <Trash2 className={`w-5 h-5 ${overTrash ? 'animate-bounce' : 'text-red-500'}`} />
+            <span>{t.stickerTrashDrop}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

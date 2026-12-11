@@ -5,12 +5,14 @@ interface StickerIconProps {
   stickerId: string;
   size?: number;
   animateFloat?: boolean;
+  draggableCursor?: boolean;
 }
 
 export const StickerIcon: React.FC<StickerIconProps> = ({
   stickerId,
   size = 48,
   animateFloat = true,
+  draggableCursor = false,
 }) => {
   const renderSvg = () => {
     switch (stickerId) {
@@ -99,7 +101,7 @@ export const StickerIcon: React.FC<StickerIconProps> = ({
   return (
     <motion.div
       style={{ width: size, height: size }}
-      className="cursor-grab active:cursor-grabbing select-none"
+      className={`select-none ${draggableCursor ? 'cursor-grab active:cursor-grabbing' : ''}`}
       animate={
         animateFloat
           ? { y: [0, -3, 0], rotate: [-3, 3, -3] }
