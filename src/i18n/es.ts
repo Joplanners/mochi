@@ -32,6 +32,8 @@ export const es: TranslationDict = {
   ],
   weekHeaders: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'],
   christmasShortcut: '🎄 Probar reacción de Navidad (25 Dic)',
+  todayBadge: 'HOY',
+  jumpToToday: '📍 Hoy',
   catGuide: {
     WELCOME: '¡Miau! Soy Mochi 🐱. Este es tu cuaderno de proyecto o tu agenda anual, vamos por ello, ¡empezamos!',
     PICK_DAY: 'Presiona el día que necesitas utilizar (¡prueba el día 15 o Navidad el 25 de diciembre!).',

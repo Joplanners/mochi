@@ -21,6 +21,12 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
   onSelectDay,
 }) => {
   const t = TRANSLATIONS[lang];
+  const now = new Date();
+  const todayYear = now.getFullYear();
+  const todayMonth = now.getMonth();
+  const todayKey = `${todayYear}-${String(todayMonth + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDayWeek = new Date(year, month, 1).getDay();
 
@@ -60,7 +66,16 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
           <h2 className="text-2xl sm:text-3xl font-black text-[#5C3A21] dark:text-amber-200">
             {t.months[month]} {year}
           </h2>
-          <div className="flex justify-center gap-2 mt-1">
+          <div className="flex flex-wrap justify-center gap-2 mt-1">
+            <button
+              onClick={() => {
+                onChangeMonth(todayYear, todayMonth);
+                onSelectDay(todayKey);
+              }}
+              className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-400/20 text-[#5C3A21] dark:text-amber-200 border border-[#5C3A21]/40 dark:border-amber-400 hover:scale-105 transition"
+            >
+              {t.jumpToToday}
+            </button>
             <button
               onClick={() => {
                 onChangeMonth(year, 11);
@@ -98,7 +113,8 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
           const dayNum = idx + 1;
           const dateKey = formatDateKey(dayNum);
           const holiday = getHoliday(dayNum);
-          const isDay15 = dayNum === 15;
+          const isToday = dateKey === todayKey;
+          const isPast = dateKey < todayKey;
           const summary = daySummaries[dateKey];
 
           return (
@@ -106,16 +122,34 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
               key={dateKey}
               onClick={() => onSelectDay(dateKey)}
               className={`group relative h-16 sm:h-24 p-1.5 sm:p-2 rounded-2xl border-2 text-left transition flex flex-col justify-between hover:-translate-y-1 ${
-                holiday
-                  ? 'bg-gradient-to-br from-pink-100 to-amber-100 dark:from-pink-950 dark:to-purple-900 border-pink-400 shadow-[3px_3px_0px_#F472B6]'
-                  : isDay15
-                  ? 'bg-amber-50 dark:bg-amber-950/50 border-orange-400 shadow-[3px_3px_0px_#FB923C]'
+                isToday
+                  ? 'bg-gradient-to-br from-orange-100 to-amber-100 dark:from-amber-500/25 dark:to-purple-900/90 border-[#5C3A21] dark:border-amber-400 ring-2 ring-orange-400/70 dark:ring-amber-400/70 shadow-[4px_4px_0px_#5C3A21] dark:shadow-[4px_4px_0px_#F59E0B]'
+                  : holiday
+                  ? `bg-gradient-to-br from-pink-100 to-amber-100 dark:from-pink-950 dark:to-purple-900 border-pink-400 shadow-[3px_3px_0px_#F472B6] ${
+                      isPast ? 'opacity-70 hover:opacity-100' : ''
+                    }`
+                  : isPast
+                  ? 'bg-stone-100/85 dark:bg-[#161322]/75 border-stone-200 dark:border-purple-950 opacity-60 hover:opacity-100 hover:border-[#5C3A21]/60 dark:hover:border-amber-400/60'
                   : 'bg-white dark:bg-[#13111C] border-stone-300 dark:border-purple-800 hover:border-[#5C3A21] dark:hover:border-amber-400'
               }`}
             >
-              <div className="flex items-center justify-between w-full">
-                <span className="text-base sm:text-lg font-black text-[#5C3A21] dark:text-amber-100">{dayNum}</span>
-                {isDay15 && <Sparkles className="w-4 h-4 text-orange-500 animate-spin" />}
+              <div className="flex items-center justify-between w-full gap-1">
+                <span
+                  className={`text-base sm:text-lg font-black ${
+                    isToday
+                      ? 'text-orange-700 dark:text-amber-300'
+                      : isPast
+                      ? 'text-stone-400 dark:text-purple-400/60'
+                      : 'text-[#5C3A21] dark:text-amber-100'
+                  }`}
+                >
+                  {dayNum}
+                </span>
+                {isToday && (
+                  <span className="inline-flex items-center gap-0.5 text-[9px] sm:text-[10px] font-black px-1.5 py-0.5 rounded-full bg-orange-500 dark:bg-amber-400 text-white dark:text-[#13111C]">
+                    <Sparkles className="w-2.5 h-2.5" /> {t.todayBadge}
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-col gap-1 w-full min-w-0">

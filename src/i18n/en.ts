@@ -30,6 +30,8 @@ export const en = {
   ],
   weekHeaders: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   christmasShortcut: '🎄 Try Christmas Day Reaction (Dec 25)',
+  todayBadge: 'TODAY',
+  jumpToToday: '📍 Today',
   catGuide: {
     WELCOME: "Meow! I'm Mochi 🐱. This is your project notebook and annual planner, let's go for it!",
     PICK_DAY: 'Tap the day on the calendar you need to use (try picking day 15 or Christmas Dec 25!).',
