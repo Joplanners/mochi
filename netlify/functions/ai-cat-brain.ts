@@ -7,12 +7,79 @@ interface ParsedTaskDraft {
   text: string;
   dueTime?: string;
   stickerCategory: StickerCategory;
+  targetDateKey?: string;
 }
 
 const VALID_CATEGORIES: StickerCategory[] = ['urgent', 'appointment', 'reminder', 'chill', 'celebrate'];
 
+const MONTH_NAME_MAP: Record<string, number> = {
+  enero: 1, jan: 1, january: 1,
+  febrero: 2, feb: 2, february: 2,
+  marzo: 3, mar: 3, march: 3,
+  abril: 4, apr: 4, april: 4,
+  mayo: 5, may: 5,
+  junio: 6, jun: 6, june: 6,
+  julio: 7, jul: 7, july: 7,
+  agosto: 8, aug: 8, august: 8,
+  septiembre: 9, setiembre: 9, sep: 9, sept: 9, september: 9,
+  octubre: 10, oct: 10, october: 10,
+  noviembre: 11, nov: 11, november: 11,
+  diciembre: 12, dec: 12, december: 12,
+};
+
+function extractTargetDateKey(chunk: string, currentDateKey?: string): string | undefined {
+  if (!currentDateKey || !/^\d{4}-\d{2}-\d{2}$/.test(currentDateKey)) return undefined;
+  const [baseYear, baseMonth, baseDay] = currentDateKey.split('-').map(Number);
+
+  const buildValid = (y: number, m: number, d: number): string | undefined => {
+    if (m < 1 || m > 12 || d < 1) return undefined;
+    const maxDay = new Date(y, m, 0).getDate();
+    if (d > maxDay) return undefined;
+    const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    return key !== currentDateKey ? key : undefined;
+  };
+
+  if (/\b(ma[ñn]ana|tomorrow)\b/i.test(chunk)) {
+    const next = new Date(baseYear, baseMonth - 1, baseDay + 1);
+    return buildValid(next.getFullYear(), next.getMonth() + 1, next.getDate());
+  }
+
+  const isoMatch = chunk.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (isoMatch) {
+    return buildValid(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+  }
+
+  // Español: "el 30", "para el 30", "día 25 de diciembre"
+  const esMatch = chunk.match(
+    /\b(?:para el|el|d[ií]a)\s+(\d{1,2})(?:\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre))?\b/i
+  );
+  if (esMatch) {
+    const day = Number(esMatch[1]);
+    const month = esMatch[2] ? MONTH_NAME_MAP[esMatch[2].toLowerCase()] : baseMonth;
+    return buildValid(baseYear, month, day);
+  }
+
+  // Inglés: "Dec 30", "December 30th"
+  const enMonthDay = chunk.match(
+    /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?\b/i
+  );
+  if (enMonthDay) {
+    const month = MONTH_NAME_MAP[enMonthDay[1].toLowerCase()];
+    const day = Number(enMonthDay[2]);
+    return buildValid(baseYear, month, day);
+  }
+
+  // Inglés: "on the 30th", "on 30", "by 30", "due 30"
+  const enDayOnly = chunk.match(/\b(?:on the|on|by the|by|due)\s+(\d{1,2})(?:st|nd|rd|th)?\b/i);
+  if (enDayOnly) {
+    return buildValid(baseYear, baseMonth, Number(enDayOnly[1]));
+  }
+
+  return undefined;
+}
+
 // Respaldo determinista si se prueba sin IA o se alcanza el rate limit
-function fallbackParseNaturalTasks(rawText: string): ParsedTaskDraft[] {
+function fallbackParseNaturalTasks(rawText: string, currentDateKey?: string): ParsedTaskDraft[] {
   const chunks = rawText
     .split(/(?:\n|,|;|\by\b|\band\b)+/i)
     .map((s) => s.trim())
@@ -48,6 +115,7 @@ function fallbackParseNaturalTasks(rawText: string): ParsedTaskDraft[] {
       text: chunk.slice(0, 90),
       dueTime,
       stickerCategory,
+      targetDateKey: extractTargetDateKey(chunk, currentDateKey),
     };
   });
 }
@@ -99,6 +167,10 @@ export default async (req: Request, _context: Context) => {
       : [];
 
     const rawText = typeof body.rawText === 'string' ? body.rawText.trim().slice(0, 400) : '';
+    const currentDateKey =
+      typeof body.currentDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.currentDateKey)
+        ? body.currentDateKey
+        : undefined;
 
     // Netlify AI Gateway inyecta automáticamente GEMINI_API_KEY y GOOGLE_GEMINI_BASE_URL
     const ai = new GoogleGenAI({});
@@ -110,17 +182,19 @@ export default async (req: Request, _context: Context) => {
       }
 
       try {
-        const prompt = `You are Mochi, a cozy orange cat planner assistant.
+        const prompt = `You are Mochi, a proactive cozy orange cat planner assistant.
+Current open date in the planner: ${currentDateKey || 'unspecified'}.
 Extract up to 6 actionable tasks from the user's note below.
+If a task explicitly mentions another day/date (e.g. "el 30", "on the 30th", "Dec 30", "mañana"/"tomorrow"), set "targetDateKey" to "YYYY-MM-DD" (assuming the same year and month as the current open date if only a day number is given); otherwise leave "targetDateKey" empty "".
 Return ONLY valid JSON with this exact shape:
-{"tasks":[{"text":"short task","dueTime":"HH:MM or empty","stickerCategory":"urgent|appointment|reminder|chill|celebrate"}],"catAdvice":"1 short cute sentence in ${lang === 'es' ? 'Spanish' : 'English'}"}
+{"tasks":[{"text":"short task","dueTime":"HH:MM or empty","stickerCategory":"urgent|appointment|reminder|chill|celebrate","targetDateKey":"YYYY-MM-DD or empty"}],"catAdvice":"1 short cute sentence in ${lang === 'es' ? 'Spanish' : 'English'}"}
 User note: "${rawText}"`;
 
         const response = await ai.models.generateContent({
           model,
           contents: prompt,
           config: {
-            maxOutputTokens: 260,
+            maxOutputTokens: 300,
             responseMimeType: 'application/json',
           },
         });
@@ -133,16 +207,26 @@ User note: "${rawText}"`;
             ? parsed.tasks
                 .slice(0, 6)
                 .filter((item: any) => item && typeof item.text === 'string' && item.text.trim())
-                .map((item: any) => ({
-                  text: item.text.trim().slice(0, 90),
-                  dueTime:
-                    typeof item.dueTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(item.dueTime.trim())
-                      ? item.dueTime.trim()
-                      : undefined,
-                  stickerCategory: VALID_CATEGORIES.includes(item.stickerCategory)
-                    ? item.stickerCategory
-                    : 'reminder',
-                }))
+                .map((item: any) => {
+                  const cleanText = item.text.trim().slice(0, 90);
+                  const aiDate =
+                    typeof item.targetDateKey === 'string' &&
+                    /^\d{4}-\d{2}-\d{2}$/.test(item.targetDateKey.trim()) &&
+                    item.targetDateKey.trim() !== currentDateKey
+                      ? item.targetDateKey.trim()
+                      : undefined;
+                  return {
+                    text: cleanText,
+                    dueTime:
+                      typeof item.dueTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(item.dueTime.trim())
+                        ? item.dueTime.trim()
+                        : undefined,
+                    stickerCategory: VALID_CATEGORIES.includes(item.stickerCategory)
+                      ? item.stickerCategory
+                      : 'reminder',
+                    targetDateKey: aiDate || extractTargetDateKey(cleanText, currentDateKey),
+                  };
+                })
             : [];
 
           if (tasks.length > 0) {
@@ -164,7 +248,7 @@ User note: "${rawText}"`;
         // Cae al analizador local sin romper la experiencia
       }
 
-      const fallbackTasks = fallbackParseNaturalTasks(rawText);
+      const fallbackTasks = fallbackParseNaturalTasks(rawText, currentDateKey);
       return new Response(
         JSON.stringify({
           tasks: fallbackTasks,

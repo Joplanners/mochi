@@ -271,12 +271,91 @@ export const App: React.FC = () => {
   const handleMagicParseTasks = async (rawText: string) => {
     if (!currentDayData) return;
     setCatMood('thinking');
-    const { tasks, catAdvice } = await PlannerService.parseNaturalTasks(rawText, lang);
+    const { tasks, catAdvice } = await PlannerService.parseNaturalTasks(
+      rawText,
+      lang,
+      currentDayData.dateKey
+    );
     if (tasks.length > 0) {
-      const mergedTasks = PlannerService.sortTasksBySmartStickers([...currentDayData.tasks, ...tasks]);
+      const currentMonthPrefix = currentDayData.dateKey.slice(0, 7);
+      const crossDayTargets = new Map<string, typeof tasks>();
+      const scheduledLabels: string[] = [];
+
+      const tasksForCurrentDay = tasks.map((item) => {
+        const { targetDateKey, ...baseTask } = item;
+        if (targetDateKey && targetDateKey !== currentDayData.dateKey) {
+          const list = crossDayTargets.get(targetDateKey) || [];
+          list.push(item);
+          crossDayTargets.set(targetDateKey, list);
+
+          const shortDate = targetDateKey.startsWith(currentMonthPrefix)
+            ? String(Number(targetDateKey.slice(8, 10)))
+            : targetDateKey;
+          if (!scheduledLabels.includes(shortDate)) scheduledLabels.push(shortDate);
+
+          const crossNote =
+            lang === 'es'
+              ? ` (también lo coloqué el ${shortDate} para recordarte)`
+              : ` (also added on ${shortDate} as a reminder)`;
+          return {
+            ...baseTask,
+            text: baseTask.text.includes('(') ? baseTask.text : `${baseTask.text}${crossNote}`,
+          };
+        }
+        return baseTask;
+      });
+
+      const mergedTasks = PlannerService.sortTasksBySmartStickers([
+        ...currentDayData.tasks,
+        ...tasksForCurrentDay,
+      ]);
       await handleUpdateDay({ ...currentDayData, tasks: mergedTasks }, true);
+
+      // IA Proactiva: replica automáticamente la entrega/recordatorio en la fecha futura detectada
+      for (const [targetKey, targetItems] of crossDayTargets.entries()) {
+        const targetDay = await PlannerService.loadDay(userId, targetKey, syncMode);
+        const existingTexts = new Set(targetDay.tasks.map((task) => task.text.toLowerCase()));
+        const newTargetTasks = targetItems
+          .map(({ targetDateKey: _omit, ...base }, idx) => ({
+            ...base,
+            id: `ai-cross-${Date.now()}-${idx}`,
+            text: `📅 ${base.text}`,
+          }))
+          .filter((task) => !existingTexts.has(task.text.toLowerCase()));
+
+        if (newTargetTasks.length > 0) {
+          const updatedTarget: DayData = {
+            ...targetDay,
+            tasks: PlannerService.sortTasksBySmartStickers([...targetDay.tasks, ...newTargetTasks]),
+          };
+          await PlannerService.saveDay(userId, updatedTarget, syncMode);
+          if (targetKey === getLocalTodayKey()) {
+            setTodayData(updatedTarget);
+          }
+          setDaySummaries((prev) => ({
+            ...prev,
+            [targetKey]: {
+              dateKey: targetKey,
+              taskCount: updatedTarget.tasks.length,
+              urgentCount: updatedTarget.tasks.filter(
+                (task) => task.stickerCategory === 'urgent' && !task.completed
+              ).length,
+              stickerCount: updatedTarget.floatingStickers.length,
+              waterGlasses: updatedTarget.waterGlasses,
+            },
+          }));
+        }
+      }
+
+      const proactiveSuffix =
+        scheduledLabels.length > 0
+          ? lang === 'es'
+            ? ` (También lo coloqué el ${scheduledLabels.join(', ')} para recordarte la entrega 📅)`
+            : ` (I also placed it on ${scheduledLabels.join(', ')} to remind you 📅)`
+          : '';
+
       setMsgSource('ai');
-      setCustomCatMsg(catAdvice);
+      setCustomCatMsg(`${catAdvice}${proactiveSuffix}`);
       setCatMood('happy');
     } else {
       setCatMood('idle');

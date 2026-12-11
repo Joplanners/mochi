@@ -87,7 +87,74 @@ function summarizeDay(day: DayData): DaySummary {
   };
 }
 
-function localParseNaturalTasks(rawText: string): PlannerTask[] {
+export interface ParsedTaskWithDate extends PlannerTask {
+  targetDateKey?: string;
+}
+
+const MONTH_NAME_MAP: Record<string, number> = {
+  enero: 1, jan: 1, january: 1,
+  febrero: 2, feb: 2, february: 2,
+  marzo: 3, mar: 3, march: 3,
+  abril: 4, apr: 4, april: 4,
+  mayo: 5, may: 5,
+  junio: 6, jun: 6, june: 6,
+  julio: 7, jul: 7, july: 7,
+  agosto: 8, aug: 8, august: 8,
+  septiembre: 9, setiembre: 9, sep: 9, sept: 9, september: 9,
+  octubre: 10, oct: 10, october: 10,
+  noviembre: 11, nov: 11, november: 11,
+  diciembre: 12, dec: 12, december: 12,
+};
+
+function extractTargetDateKey(chunk: string, currentDateKey?: string): string | undefined {
+  if (!currentDateKey || !/^\d{4}-\d{2}-\d{2}$/.test(currentDateKey)) return undefined;
+  const [baseYear, baseMonth, baseDay] = currentDateKey.split('-').map(Number);
+
+  const buildValid = (y: number, m: number, d: number): string | undefined => {
+    if (m < 1 || m > 12 || d < 1) return undefined;
+    const maxDay = new Date(y, m, 0).getDate();
+    if (d > maxDay) return undefined;
+    const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    return key !== currentDateKey ? key : undefined;
+  };
+
+  if (/\b(ma[ñn]ana|tomorrow)\b/i.test(chunk)) {
+    const next = new Date(baseYear, baseMonth - 1, baseDay + 1);
+    return buildValid(next.getFullYear(), next.getMonth() + 1, next.getDate());
+  }
+
+  const isoMatch = chunk.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (isoMatch) {
+    return buildValid(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+  }
+
+  const esMatch = chunk.match(
+    /\b(?:para el|el|d[ií]a)\s+(\d{1,2})(?:\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre))?\b/i
+  );
+  if (esMatch) {
+    const day = Number(esMatch[1]);
+    const month = esMatch[2] ? MONTH_NAME_MAP[esMatch[2].toLowerCase()] : baseMonth;
+    return buildValid(baseYear, month, day);
+  }
+
+  const enMonthDay = chunk.match(
+    /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?\b/i
+  );
+  if (enMonthDay) {
+    const month = MONTH_NAME_MAP[enMonthDay[1].toLowerCase()];
+    const day = Number(enMonthDay[2]);
+    return buildValid(baseYear, month, day);
+  }
+
+  const enDayOnly = chunk.match(/\b(?:on the|on|by the|by|due)\s+(\d{1,2})(?:st|nd|rd|th)?\b/i);
+  if (enDayOnly) {
+    return buildValid(baseYear, baseMonth, Number(enDayOnly[1]));
+  }
+
+  return undefined;
+}
+
+function localParseNaturalTasks(rawText: string, currentDateKey?: string): ParsedTaskWithDate[] {
   const chunks = rawText
     .split(/(?:\n|,|;|\by\b|\band\b)+/i)
     .map((s) => s.trim())
@@ -126,6 +193,7 @@ function localParseNaturalTasks(rawText: string): PlannerTask[] {
       completed: false,
       stickerId: STICKER_BY_CATEGORY[category],
       stickerCategory: category,
+      targetDateKey: extractTargetDateKey(chunk, currentDateKey),
     };
   });
 }
@@ -420,8 +488,9 @@ export const PlannerService = {
 
   async parseNaturalTasks(
     rawText: string,
-    lang: Language
-  ): Promise<{ tasks: PlannerTask[]; catAdvice: string }> {
+    lang: Language,
+    currentDateKey?: string
+  ): Promise<{ tasks: ParsedTaskWithDate[]; catAdvice: string }> {
     const trimmed = rawText.trim().slice(0, 400);
     if (!trimmed) return { tasks: [], catAdvice: '' };
 
@@ -429,22 +498,30 @@ export const PlannerService = {
       const res = await fetch('/api/ai-cat-brain', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'parse_tasks', rawText: trimmed, lang }),
+        body: JSON.stringify({ mode: 'parse_tasks', rawText: trimmed, lang, currentDateKey }),
       });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.tasks) && data.tasks.length > 0) {
-          const built: PlannerTask[] = data.tasks.map((item: any, idx: number) => {
+          const built: ParsedTaskWithDate[] = data.tasks.map((item: any, idx: number) => {
             const cat: StickerCategory = STICKER_BY_CATEGORY[item.stickerCategory as StickerCategory]
               ? item.stickerCategory
               : 'reminder';
+            const cleanText = String(item.text || '').slice(0, 90);
+            const aiTarget =
+              typeof item.targetDateKey === 'string' &&
+              /^\d{4}-\d{2}-\d{2}$/.test(item.targetDateKey) &&
+              item.targetDateKey !== currentDateKey
+                ? item.targetDateKey
+                : undefined;
             return {
               id: `ai-task-${Date.now()}-${idx}`,
-              text: String(item.text || '').slice(0, 90),
+              text: cleanText,
               dueTime: item.dueTime || undefined,
               completed: false,
               stickerId: STICKER_BY_CATEGORY[cat],
               stickerCategory: cat,
+              targetDateKey: aiTarget || extractTargetDateKey(cleanText, currentDateKey),
             };
           });
           return {
@@ -461,7 +538,7 @@ export const PlannerService = {
       // Fallback local inteligente
     }
 
-    const fallback = localParseNaturalTasks(trimmed);
+    const fallback = localParseNaturalTasks(trimmed, currentDateKey);
     return {
       tasks: fallback,
       catAdvice:
