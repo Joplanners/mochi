@@ -12,10 +12,11 @@ interface VibeMiniPlayerProps {
   onExpand: () => void;
 }
 
-/** Miniatura circular compacta del mismo tamaño que el Mochi minimizado (visible incluso en pantalla dividida en PC, oculta en móvil) */
+/** Miniatura circular compacta (animada a 60 FPS directo en DOM sin re-renderizar App) */
 export const VibeMiniPlayer: React.FC<VibeMiniPlayerProps> = ({ lang, vibe, onExpand }) => {
   const t = TRANSLATIONS[lang].vibe;
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const catMiniRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!vibe.isActive || !vibe.canShareTab) return;
@@ -23,6 +24,13 @@ export const VibeMiniPlayer: React.FC<VibeMiniPlayerProps> = ({ lang, vibe, onEx
     let rafId: number;
     const draw = () => {
       rafId = requestAnimationFrame(draw);
+      const { energy, tilt, bounce } = vibe.metricsRef.current;
+
+      if (catMiniRef.current) {
+        const scale = 1 + Math.min(0.08, energy * 0.08);
+        catMiniRef.current.style.transform = `translateY(${(bounce * 0.5).toFixed(1)}px) rotate(${tilt.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+      }
+
       const analyser = vibe.analyserRef.current;
       const canvas = canvasRef.current;
       if (!analyser || !canvas) return;
@@ -47,14 +55,12 @@ export const VibeMiniPlayer: React.FC<VibeMiniPlayerProps> = ({ lang, vibe, onEx
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [vibe.isActive, vibe.canShareTab, vibe.sensitivity, vibe.analyserRef]);
+  }, [vibe.isActive, vibe.canShareTab, vibe.sensitivity, vibe.analyserRef, vibe.metricsRef]);
 
-  // Visible en escritorio a cualquier ancho (incluye pantalla dividida), oculto en móvil
   if (!vibe.isActive || !vibe.canShareTab) return null;
 
   return (
     <div className="fixed bottom-32 left-4 z-40 group">
-      {/* Micro-botón de detener en la esquina superior derecha */}
       <button
         type="button"
         title={t.stopBtn}
@@ -67,12 +73,10 @@ export const VibeMiniPlayer: React.FC<VibeMiniPlayerProps> = ({ lang, vibe, onEx
         <Square className="w-2.5 h-2.5 fill-current" />
       </button>
 
-      {/* Etiqueta flotante de expandir arriba a la izquierda */}
       <span className="pointer-events-none absolute -top-2 -left-1 z-20 bg-orange-400 dark:bg-amber-400 text-white dark:text-[#13111C] text-[10px] font-black px-2 py-0.5 rounded-full border border-[#5C3A21] inline-flex items-center gap-0.5">
         <Maximize2 className="w-2.5 h-2.5" /> 🎵
       </span>
 
-      {/* Orbe circular del mismo tamaño que el icono minimizado del chat de Mochi */}
       <button
         type="button"
         title={t.miniExpand}
@@ -88,14 +92,12 @@ export const VibeMiniPlayer: React.FC<VibeMiniPlayerProps> = ({ lang, vibe, onEx
           height={92}
           className="absolute inset-0 w-full h-full pointer-events-none opacity-90"
         />
-        <div className="relative z-10">
+        <div ref={catMiniRef} className="relative z-10 will-change-transform">
           <FluffyOrangeCat
             mood={vibe.vibeMood}
             size={66}
             vibeActive
-            vibeTilt={vibe.vibeTilt}
-            vibeBounce={vibe.vibeBounce * 0.5}
-            vibeEnergy={vibe.energy}
+            vibeEnergy={vibe.vibeLevel === 'high' ? 0.8 : vibe.vibeLevel === 'mid' ? 0.45 : 0.15}
           />
         </div>
       </button>

@@ -3,19 +3,25 @@ import { CatMood } from '../types/planner.types';
 import { SoundService } from '../services/sound.service';
 
 export type VibeSourceMode = 'idle' | 'lofi' | 'tab';
+export type VibeLevel = 'idle' | 'low' | 'mid' | 'high';
+
+export interface VibeLiveMetrics {
+  energy: number;
+  tilt: number;
+  bounce: number;
+}
 
 export interface VibeAudioController {
   sourceMode: VibeSourceMode;
   isActive: boolean;
   canShareTab: boolean;
-  energy: number;
-  vibeTilt: number;
-  vibeBounce: number;
   vibeMood: CatMood;
-  vibeLevel: 'idle' | 'low' | 'mid' | 'high';
+  vibeLevel: VibeLevel;
   sensitivity: number;
   errorCode: 'tab' | null;
   analyserRef: React.MutableRefObject<AnalyserNode | null>;
+  /** Métricas en vivo a 60 FPS sin provocar re-renders en App.tsx */
+  metricsRef: React.MutableRefObject<VibeLiveMetrics>;
   setSensitivity: (val: number) => void;
   startLofi: () => void;
   startTabAudio: () => Promise<void>;
@@ -33,9 +39,7 @@ export function useVibeAudio(
   onSyncMusicState: (enabled: boolean) => void
 ): VibeAudioController {
   const [sourceMode, setSourceMode] = useState<VibeSourceMode>('idle');
-  const [energy, setEnergy] = useState<number>(0);
-  const [vibeTilt, setVibeTilt] = useState<number>(0);
-  const [vibeBounce, setVibeBounce] = useState<number>(0);
+  const [vibeLevel, setVibeLevel] = useState<VibeLevel>('idle');
   const [sensitivity, setSensitivity] = useState<number>(1.35);
   const [errorCode, setErrorCode] = useState<'tab' | null>(null);
   const [canShareTab] = useState<boolean>(detectDesktopTabAudioSupport);
@@ -44,6 +48,8 @@ export function useVibeAudio(
   sensitivityRef.current = sensitivity;
 
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const metricsRef = useRef<VibeLiveMetrics>({ energy: 0, tilt: 0, bounce: 0 });
+  const lastLevelRef = useRef<VibeLevel>('idle');
   const rafRef = useRef<number | null>(null);
   const externalStreamRef = useRef<MediaStream | null>(null);
   const externalCtxRef = useRef<AudioContext | null>(null);
@@ -62,9 +68,9 @@ export function useVibeAudio(
       externalCtxRef.current = null;
     }
     analyserRef.current = null;
-    setEnergy(0);
-    setVibeTilt(0);
-    setVibeBounce(0);
+    metricsRef.current = { energy: 0, tilt: 0, bounce: 0 };
+    lastLevelRef.current = 'idle';
+    setVibeLevel('idle');
   };
 
   useEffect(() => {
@@ -101,20 +107,23 @@ export function useVibeAudio(
       const beatPunch = Math.max(0, gated - rollingAvg) * 2.2;
       const targetEnergy = Math.min(1, (gated * 2.0 + beatPunch) * sensitivityRef.current);
 
-      // Suavizado exponencial para evitar saltos bruscos
       smoothEnergy = smoothEnergy * 0.72 + targetEnergy * 0.28;
 
-      // Física sinusoidal continua: la fase SIEMPRE avanza aunque el volumen sea constante (cero parálisis!)
-      const angularSpeed = 3.2 + smoothEnergy * 9.5; // rad/s
+      const angularSpeed = 3.2 + smoothEnergy * 9.5;
       phase += dt * angularSpeed;
 
-      const maxTilt = 4 + smoothEnergy * 16; // entre ±4° (suave) y ±20° (frenético)
-      const tilt = Math.sin(phase) * maxTilt;
-      const bounce = -Math.abs(Math.sin(phase * 2)) * (2 + smoothEnergy * 13);
+      const maxTilt = 4 + smoothEnergy * 16;
+      metricsRef.current.energy = smoothEnergy;
+      metricsRef.current.tilt = Math.sin(phase) * maxTilt;
+      metricsRef.current.bounce = -Math.abs(Math.sin(phase * 2)) * (2 + smoothEnergy * 13);
 
-      setEnergy(smoothEnergy);
-      setVibeTilt(tilt);
-      setVibeBounce(bounce);
+      // Solo dispara estado React cuando cambia el nivel de expresión (cero re-renders 60fps en App)
+      const nextLevel: VibeLevel =
+        smoothEnergy >= 0.62 ? 'high' : smoothEnergy >= 0.28 ? 'mid' : 'low';
+      if (nextLevel !== lastLevelRef.current) {
+        lastLevelRef.current = nextLevel;
+        setVibeLevel(nextLevel);
+      }
     };
 
     rafRef.current = requestAnimationFrame(tick);
@@ -130,6 +139,8 @@ export function useVibeAudio(
     const analyser = SoundService.getMusicAnalyser();
     if (analyser) {
       setSourceMode('lofi');
+      lastLevelRef.current = 'low';
+      setVibeLevel('low');
       startEnergyLoop(analyser);
     }
   };
@@ -163,6 +174,8 @@ export function useVibeAudio(
       externalStreamRef.current = stream;
       externalCtxRef.current = ctx;
       setSourceMode('tab');
+      lastLevelRef.current = 'low';
+      setVibeLevel('low');
       startEnergyLoop(analyser);
     } catch {
       setErrorCode('tab');
@@ -176,16 +189,7 @@ export function useVibeAudio(
     setSourceMode('idle');
   };
 
-  // 3 niveles claros de energía y expresión facial (bajo -> medio cantando -> alto concierto)
   const isActive = sourceMode !== 'idle';
-  const vibeLevel: 'idle' | 'low' | 'mid' | 'high' = !isActive
-    ? 'idle'
-    : energy >= 0.62
-    ? 'high'
-    : energy >= 0.28
-    ? 'mid'
-    : 'low';
-
   const vibeMood: CatMood =
     vibeLevel === 'idle'
       ? 'idle'
@@ -199,14 +203,12 @@ export function useVibeAudio(
     sourceMode,
     isActive,
     canShareTab,
-    energy,
-    vibeTilt,
-    vibeBounce,
     vibeMood,
     vibeLevel,
     sensitivity,
     errorCode,
     analyserRef,
+    metricsRef,
     setSensitivity,
     startLofi,
     startTabAudio,

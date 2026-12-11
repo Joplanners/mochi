@@ -15,6 +15,8 @@ interface VibeVisualizerViewProps {
 export const VibeVisualizerView: React.FC<VibeVisualizerViewProps> = ({ lang, vibe }) => {
   const t = TRANSLATIONS[lang].vibe;
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const catStageRef = useRef<HTMLDivElement>(null);
+  const energyBarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!vibe.isActive) {
@@ -22,12 +24,25 @@ export const VibeVisualizerView: React.FC<VibeVisualizerViewProps> = ({ lang, vi
       if (ctx && canvasRef.current) {
         ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
       }
+      if (catStageRef.current) catStageRef.current.style.transform = '';
+      if (energyBarRef.current) energyBarRef.current.style.width = '0%';
       return;
     }
 
     let rafId: number;
     const draw = () => {
       rafId = requestAnimationFrame(draw);
+      const { energy, tilt, bounce } = vibe.metricsRef.current;
+
+      // Animación directa en DOM a 60 FPS (cero re-renders en React)
+      if (catStageRef.current) {
+        const scale = 1 + Math.min(0.1, energy * 0.1);
+        catStageRef.current.style.transform = `translateY(${bounce.toFixed(1)}px) rotate(${tilt.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+      }
+      if (energyBarRef.current) {
+        energyBarRef.current.style.width = `${Math.round(energy * 100)}%`;
+      }
+
       const analyser = vibe.analyserRef.current;
       const canvas = canvasRef.current;
       if (!analyser || !canvas) return;
@@ -43,7 +58,6 @@ export const VibeVisualizerView: React.FC<VibeVisualizerViewProps> = ({ lang, vi
       const { width, height } = canvas;
       ctx.clearRect(0, 0, width, height);
 
-      // Barras tipo ecualizador en paleta cálida Mochi (ámbar -> naranja -> rosa)
       const bars = 40;
       const barWidth = width / bars;
       for (let i = 0; i < bars; i++) {
@@ -58,10 +72,9 @@ export const VibeVisualizerView: React.FC<VibeVisualizerViewProps> = ({ lang, vi
         ctx.fill();
       }
 
-      // Onda luminosa estilo reproductor multimedia
       ctx.beginPath();
-      ctx.lineWidth = vibe.vibeLevel === 'high' ? 4 : 2.5;
-      ctx.strokeStyle = vibe.vibeLevel === 'high' ? '#FB7185' : '#FBBF24';
+      ctx.lineWidth = energy >= 0.62 ? 4 : 2.5;
+      ctx.strokeStyle = energy >= 0.62 ? '#FB7185' : '#FBBF24';
       const slice = width / waveData.length;
       for (let i = 0; i < waveData.length; i++) {
         const v = waveData[i] / 128.0;
@@ -74,7 +87,7 @@ export const VibeVisualizerView: React.FC<VibeVisualizerViewProps> = ({ lang, vi
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [vibe.isActive, vibe.sensitivity, vibe.vibeLevel, vibe.analyserRef]);
+  }, [vibe.isActive, vibe.sensitivity, vibe.analyserRef, vibe.metricsRef]);
 
   const statusText =
     vibe.vibeLevel === 'idle'
@@ -96,7 +109,6 @@ export const VibeVisualizerView: React.FC<VibeVisualizerViewProps> = ({ lang, vi
         </p>
       </div>
 
-      {/* Controles unificados con la paleta Mochi (botón de pestaña oculto en móvil) */}
       <div className="flex flex-wrap items-center gap-2">
         <KawaiiButton
           variant={vibe.sourceMode === 'lofi' ? 'primary' : 'secondary'}
@@ -140,7 +152,6 @@ export const VibeVisualizerView: React.FC<VibeVisualizerViewProps> = ({ lang, vi
         </p>
       )}
 
-      {/* Escenario visualizador con ondas y Mochi con física continua (3 expresiones, cero parálisis) */}
       <div className="relative h-72 rounded-3xl overflow-hidden bg-gradient-to-b from-[#1a1126] via-[#26163b] to-[#140d18] border-4 border-[#5C3A21] dark:border-amber-400 flex flex-col items-center justify-center">
         <canvas
           ref={canvasRef}
@@ -150,14 +161,14 @@ export const VibeVisualizerView: React.FC<VibeVisualizerViewProps> = ({ lang, vi
         />
 
         <div className="relative z-10 flex flex-col items-center">
-          <FluffyOrangeCat
-            mood={vibe.vibeMood}
-            size={165}
-            vibeActive={vibe.isActive}
-            vibeTilt={vibe.vibeTilt}
-            vibeBounce={vibe.vibeBounce}
-            vibeEnergy={vibe.energy}
-          />
+          <div ref={catStageRef} className="will-change-transform">
+            <FluffyOrangeCat
+              mood={vibe.vibeMood}
+              size={165}
+              vibeActive={vibe.isActive}
+              vibeEnergy={vibe.vibeLevel === 'high' ? 0.8 : vibe.vibeLevel === 'mid' ? 0.45 : 0.15}
+            />
+          </div>
           <p className="mt-2 px-3.5 py-1 rounded-full bg-black/55 backdrop-blur text-xs font-extrabold text-amber-200 text-center">
             {statusText}
           </p>
@@ -167,8 +178,9 @@ export const VibeVisualizerView: React.FC<VibeVisualizerViewProps> = ({ lang, vi
           <span className="text-[10px] font-black uppercase text-amber-200/80 shrink-0">{t.energyLabel}</span>
           <div className="flex-1 h-2 rounded-full bg-white/15 overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400 transition-all duration-75"
-              style={{ width: `${Math.round(vibe.energy * 100)}%` }}
+              ref={energyBarRef}
+              className="h-full bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400"
+              style={{ width: '0%' }}
             />
           </div>
         </div>
