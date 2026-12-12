@@ -88,7 +88,7 @@ function summarizeDay(day: DayData): DaySummary {
 }
 
 export interface ParsedTaskWithDate extends PlannerTask {
-  targetDateKey?: string;
+  targetDateKeys?: string[];
 }
 
 const MONTH_NAME_MAP: Record<string, number> = {
@@ -106,8 +106,18 @@ const MONTH_NAME_MAP: Record<string, number> = {
   diciembre: 12, dec: 12, december: 12,
 };
 
-function extractTargetDateKey(chunk: string, currentDateKey?: string): string | undefined {
-  if (!currentDateKey || !/^\d{4}-\d{2}-\d{2}$/.test(currentDateKey)) return undefined;
+const WEEKDAY_MAP: Record<string, number> = {
+  domingo: 0, domingos: 0, sun: 0, sunday: 0, sundays: 0,
+  lunes: 1, mon: 1, monday: 1, mondays: 1,
+  martes: 2, tue: 2, tuesday: 2, tuesdays: 2,
+  miercoles: 3, miércoles: 3, wed: 3, wednesday: 3, wednesdays: 3,
+  jueves: 4, thu: 4, thursday: 4, thursdays: 4,
+  viernes: 5, fri: 5, friday: 5, fridays: 5,
+  sabado: 6, sábado: 6, sabados: 6, sábados: 6, sat: 6, saturday: 6, saturdays: 6,
+};
+
+function extractTargetDateKeys(chunk: string, currentDateKey?: string): string[] {
+  if (!currentDateKey || !/^\d{4}-\d{2}-\d{2}$/.test(currentDateKey)) return [];
   const [baseYear, baseMonth, baseDay] = currentDateKey.split('-').map(Number);
 
   const buildValid = (y: number, m: number, d: number): string | undefined => {
@@ -118,14 +128,40 @@ function extractTargetDateKey(chunk: string, currentDateKey?: string): string | 
     return key !== currentDateKey ? key : undefined;
   };
 
+  const recurMatch = chunk.match(
+    /\b(?:todos los|todas las|cada|every)\s+(domingos?|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|sundays?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?)\b/i
+  );
+  if (recurMatch) {
+    const targetDow = WEEKDAY_MAP[recurMatch[1].toLowerCase()];
+    if (targetDow !== undefined) {
+      const monthMatch = chunk.match(
+        /\b(?:de|en|in|of)?\s*(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i
+      );
+      const targetMonth = monthMatch ? MONTH_NAME_MAP[monthMatch[1].toLowerCase()] : baseMonth;
+      const daysInTargetMonth = new Date(baseYear, targetMonth, 0).getDate();
+      const startDay = targetMonth === baseMonth ? baseDay : 1;
+      const results: string[] = [];
+      for (let d = startDay; d <= daysInTargetMonth; d++) {
+        const dt = new Date(baseYear, targetMonth - 1, d);
+        if (dt.getDay() === targetDow) {
+          const valid = buildValid(baseYear, targetMonth, d);
+          if (valid) results.push(valid);
+        }
+      }
+      return results;
+    }
+  }
+
   if (/\b(ma[ñn]ana|tomorrow)\b/i.test(chunk)) {
     const next = new Date(baseYear, baseMonth - 1, baseDay + 1);
-    return buildValid(next.getFullYear(), next.getMonth() + 1, next.getDate());
+    const k = buildValid(next.getFullYear(), next.getMonth() + 1, next.getDate());
+    return k ? [k] : [];
   }
 
   const isoMatch = chunk.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
   if (isoMatch) {
-    return buildValid(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+    const k = buildValid(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+    return k ? [k] : [];
   }
 
   const esMatch = chunk.match(
@@ -134,7 +170,8 @@ function extractTargetDateKey(chunk: string, currentDateKey?: string): string | 
   if (esMatch) {
     const day = Number(esMatch[1]);
     const month = esMatch[2] ? MONTH_NAME_MAP[esMatch[2].toLowerCase()] : baseMonth;
-    return buildValid(baseYear, month, day);
+    const k = buildValid(baseYear, month, day);
+    return k ? [k] : [];
   }
 
   const enMonthDay = chunk.match(
@@ -143,15 +180,17 @@ function extractTargetDateKey(chunk: string, currentDateKey?: string): string | 
   if (enMonthDay) {
     const month = MONTH_NAME_MAP[enMonthDay[1].toLowerCase()];
     const day = Number(enMonthDay[2]);
-    return buildValid(baseYear, month, day);
+    const k = buildValid(baseYear, month, day);
+    return k ? [k] : [];
   }
 
   const enDayOnly = chunk.match(/\b(?:on the|on|by the|by|due)\s+(\d{1,2})(?:st|nd|rd|th)?\b/i);
   if (enDayOnly) {
-    return buildValid(baseYear, baseMonth, Number(enDayOnly[1]));
+    const k = buildValid(baseYear, baseMonth, Number(enDayOnly[1]));
+    return k ? [k] : [];
   }
 
-  return undefined;
+  return [];
 }
 
 function localParseNaturalTasks(rawText: string, currentDateKey?: string): ParsedTaskWithDate[] {
@@ -193,7 +232,7 @@ function localParseNaturalTasks(rawText: string, currentDateKey?: string): Parse
       completed: false,
       stickerId: STICKER_BY_CATEGORY[category],
       stickerCategory: category,
-      targetDateKey: extractTargetDateKey(chunk, currentDateKey),
+      targetDateKeys: extractTargetDateKeys(chunk, currentDateKey),
     };
   });
 }
@@ -508,12 +547,15 @@ export const PlannerService = {
               ? item.stickerCategory
               : 'reminder';
             const cleanText = String(item.text || '').slice(0, 90);
-            const aiTarget =
-              typeof item.targetDateKey === 'string' &&
-              /^\d{4}-\d{2}-\d{2}$/.test(item.targetDateKey) &&
-              item.targetDateKey !== currentDateKey
-                ? item.targetDateKey
-                : undefined;
+            const aiTargets: string[] = Array.isArray(item.targetDateKeys)
+              ? item.targetDateKeys.filter(
+                  (d: any) =>
+                    typeof d === 'string' &&
+                    /^\d{4}-\d{2}-\d{2}$/.test(d) &&
+                    d !== currentDateKey
+                )
+              : [];
+            const fallbackTargets = extractTargetDateKeys(cleanText, currentDateKey);
             return {
               id: `ai-task-${Date.now()}-${idx}`,
               text: cleanText,
@@ -521,7 +563,7 @@ export const PlannerService = {
               completed: false,
               stickerId: STICKER_BY_CATEGORY[cat],
               stickerCategory: cat,
-              targetDateKey: aiTarget || extractTargetDateKey(cleanText, currentDateKey),
+              targetDateKeys: aiTargets.length > 0 ? aiTargets : fallbackTargets,
             };
           });
           return {

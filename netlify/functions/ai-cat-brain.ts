@@ -7,7 +7,7 @@ interface ParsedTaskDraft {
   text: string;
   dueTime?: string;
   stickerCategory: StickerCategory;
-  targetDateKey?: string;
+  targetDateKeys?: string[];
 }
 
 const VALID_CATEGORIES: StickerCategory[] = ['urgent', 'appointment', 'reminder', 'chill', 'celebrate'];
@@ -27,8 +27,18 @@ const MONTH_NAME_MAP: Record<string, number> = {
   diciembre: 12, dec: 12, december: 12,
 };
 
-function extractTargetDateKey(chunk: string, currentDateKey?: string): string | undefined {
-  if (!currentDateKey || !/^\d{4}-\d{2}-\d{2}$/.test(currentDateKey)) return undefined;
+const WEEKDAY_MAP: Record<string, number> = {
+  domingo: 0, domingos: 0, sun: 0, sunday: 0, sundays: 0,
+  lunes: 1, mon: 1, monday: 1, mondays: 1,
+  martes: 2, tue: 2, tuesday: 2, tuesdays: 2,
+  miercoles: 3, miércoles: 3, wed: 3, wednesday: 3, wednesdays: 3,
+  jueves: 4, thu: 4, thursday: 4, thursdays: 4,
+  viernes: 5, fri: 5, friday: 5, fridays: 5,
+  sabado: 6, sábado: 6, sabados: 6, sábados: 6, sat: 6, saturday: 6, saturdays: 6,
+};
+
+function extractTargetDateKeys(chunk: string, currentDateKey?: string): string[] {
+  if (!currentDateKey || !/^\d{4}-\d{2}-\d{2}$/.test(currentDateKey)) return [];
   const [baseYear, baseMonth, baseDay] = currentDateKey.split('-').map(Number);
 
   const buildValid = (y: number, m: number, d: number): string | undefined => {
@@ -39,43 +49,71 @@ function extractTargetDateKey(chunk: string, currentDateKey?: string): string | 
     return key !== currentDateKey ? key : undefined;
   };
 
+  // Recurrencia semanal: "todos los viernes", "cada lunes de diciembre", "every Friday in December"
+  const recurMatch = chunk.match(
+    /\b(?:todos los|todas las|cada|every)\s+(domingos?|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|sundays?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?)\b/i
+  );
+  if (recurMatch) {
+    const weekdayKey = recurMatch[1].toLowerCase();
+    const targetDow = WEEKDAY_MAP[weekdayKey];
+    if (targetDow !== undefined) {
+      const monthMatch = chunk.match(
+        /\b(?:de|en|in|of)?\s*(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i
+      );
+      const targetMonth = monthMatch ? MONTH_NAME_MAP[monthMatch[1].toLowerCase()] : baseMonth;
+      const daysInTargetMonth = new Date(baseYear, targetMonth, 0).getDate();
+      const startDay = targetMonth === baseMonth ? baseDay : 1;
+      const results: string[] = [];
+      for (let d = startDay; d <= daysInTargetMonth; d++) {
+        const dt = new Date(baseYear, targetMonth - 1, d);
+        if (dt.getDay() === targetDow) {
+          const valid = buildValid(baseYear, targetMonth, d);
+          if (valid) results.push(valid);
+        }
+      }
+      return results;
+    }
+  }
+
   if (/\b(ma[ñn]ana|tomorrow)\b/i.test(chunk)) {
     const next = new Date(baseYear, baseMonth - 1, baseDay + 1);
-    return buildValid(next.getFullYear(), next.getMonth() + 1, next.getDate());
+    const k = buildValid(next.getFullYear(), next.getMonth() + 1, next.getDate());
+    return k ? [k] : [];
   }
 
   const isoMatch = chunk.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
   if (isoMatch) {
-    return buildValid(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+    const k = buildValid(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+    return k ? [k] : [];
   }
 
-  // Español: "el 30", "para el 30", "día 25 de diciembre"
   const esMatch = chunk.match(
     /\b(?:para el|el|d[ií]a)\s+(\d{1,2})(?:\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre))?\b/i
   );
   if (esMatch) {
     const day = Number(esMatch[1]);
     const month = esMatch[2] ? MONTH_NAME_MAP[esMatch[2].toLowerCase()] : baseMonth;
-    return buildValid(baseYear, month, day);
+    const k = buildValid(baseYear, month, day);
+    return k ? [k] : [];
   }
 
-  // Inglés: "Dec 30", "December 30th"
   const enMonthDay = chunk.match(
     /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?\b/i
   );
   if (enMonthDay) {
     const month = MONTH_NAME_MAP[enMonthDay[1].toLowerCase()];
     const day = Number(enMonthDay[2]);
-    return buildValid(baseYear, month, day);
+    const k = buildValid(baseYear, month, day);
+    return k ? [k] : [];
   }
 
-  // Inglés: "on the 30th", "on 30", "by 30", "due 30"
   const enDayOnly = chunk.match(/\b(?:on the|on|by the|by|due)\s+(\d{1,2})(?:st|nd|rd|th)?\b/i);
   if (enDayOnly) {
-    return buildValid(baseYear, baseMonth, Number(enDayOnly[1]));
+    const k = buildValid(baseYear, baseMonth, Number(enDayOnly[1]));
+    return k ? [k] : [];
   }
 
-  return undefined;
+  return [];
 }
 
 // Respaldo determinista si se prueba sin IA o se alcanza el rate limit
@@ -115,7 +153,7 @@ function fallbackParseNaturalTasks(rawText: string, currentDateKey?: string): Pa
       text: chunk.slice(0, 90),
       dueTime,
       stickerCategory,
-      targetDateKey: extractTargetDateKey(chunk, currentDateKey),
+      targetDateKeys: extractTargetDateKeys(chunk, currentDateKey),
     };
   });
 }
@@ -185,16 +223,16 @@ export default async (req: Request, _context: Context) => {
         const prompt = `You are Mochi, a proactive cozy orange cat planner assistant.
 Current open date in the planner: ${currentDateKey || 'unspecified'}.
 Extract up to 6 actionable tasks from the user's note below.
-If a task explicitly mentions another day/date (e.g. "el 30", "on the 30th", "Dec 30", "mañana"/"tomorrow"), set "targetDateKey" to "YYYY-MM-DD" (assuming the same year and month as the current open date if only a day number is given); otherwise leave "targetDateKey" empty "".
+If a task mentions another day/date (e.g. "el 30", "Dec 30", "mañana") OR a recurring weekday (e.g. "todos los viernes", "every Friday in December"), include all matching future dates in "targetDateKeys":["YYYY-MM-DD",...] (within that month, max 6 dates). Otherwise return [].
 Return ONLY valid JSON with this exact shape:
-{"tasks":[{"text":"short task","dueTime":"HH:MM or empty","stickerCategory":"urgent|appointment|reminder|chill|celebrate","targetDateKey":"YYYY-MM-DD or empty"}],"catAdvice":"1 short cute sentence in ${lang === 'es' ? 'Spanish' : 'English'}"}
+{"tasks":[{"text":"short task","dueTime":"HH:MM or empty","stickerCategory":"urgent|appointment|reminder|chill|celebrate","targetDateKeys":["YYYY-MM-DD"]}],"catAdvice":"1 short cute sentence in ${lang === 'es' ? 'Spanish' : 'English'}"}
 User note: "${rawText}"`;
 
         const response = await ai.models.generateContent({
           model,
           contents: prompt,
           config: {
-            maxOutputTokens: 300,
+            maxOutputTokens: 320,
             responseMimeType: 'application/json',
           },
         });
@@ -209,12 +247,19 @@ User note: "${rawText}"`;
                 .filter((item: any) => item && typeof item.text === 'string' && item.text.trim())
                 .map((item: any) => {
                   const cleanText = item.text.trim().slice(0, 90);
-                  const aiDate =
-                    typeof item.targetDateKey === 'string' &&
-                    /^\d{4}-\d{2}-\d{2}$/.test(item.targetDateKey.trim()) &&
-                    item.targetDateKey.trim() !== currentDateKey
-                      ? item.targetDateKey.trim()
-                      : undefined;
+                  const aiDates: string[] = Array.isArray(item.targetDateKeys)
+                    ? item.targetDateKeys
+                        .filter(
+                          (d: any) =>
+                            typeof d === 'string' &&
+                            /^\d{4}-\d{2}-\d{2}$/.test(d.trim()) &&
+                            d.trim() !== currentDateKey
+                        )
+                        .map((d: string) => d.trim())
+                        .slice(0, 6)
+                    : [];
+                  const fallbackDates = extractTargetDateKeys(cleanText, currentDateKey);
+                  const mergedDates = aiDates.length > 0 ? aiDates : fallbackDates;
                   return {
                     text: cleanText,
                     dueTime:
@@ -224,7 +269,7 @@ User note: "${rawText}"`;
                     stickerCategory: VALID_CATEGORIES.includes(item.stickerCategory)
                       ? item.stickerCategory
                       : 'reminder',
-                    targetDateKey: aiDate || extractTargetDateKey(cleanText, currentDateKey),
+                    targetDateKeys: mergedDates,
                   };
                 })
             : [];

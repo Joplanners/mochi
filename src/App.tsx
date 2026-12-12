@@ -294,21 +294,26 @@ export const App: React.FC = () => {
       const scheduledLabels: string[] = [];
 
       const tasksForCurrentDay = tasks.map((item) => {
-        const { targetDateKey, ...baseTask } = item;
-        if (targetDateKey && targetDateKey !== currentDayData.dateKey) {
-          const list = crossDayTargets.get(targetDateKey) || [];
-          list.push(item);
-          crossDayTargets.set(targetDateKey, list);
+        const { targetDateKeys, ...baseTask } = item;
+        const validTargets = (targetDateKeys || []).filter((k) => k && k !== currentDayData.dateKey);
+        if (validTargets.length > 0) {
+          const itemLabels: string[] = [];
+          validTargets.forEach((targetDateKey) => {
+            const list = crossDayTargets.get(targetDateKey) || [];
+            list.push(item);
+            crossDayTargets.set(targetDateKey, list);
 
-          const shortDate = targetDateKey.startsWith(currentMonthPrefix)
-            ? String(Number(targetDateKey.slice(8, 10)))
-            : targetDateKey;
-          if (!scheduledLabels.includes(shortDate)) scheduledLabels.push(shortDate);
+            const shortDate = targetDateKey.startsWith(currentMonthPrefix)
+              ? String(Number(targetDateKey.slice(8, 10)))
+              : targetDateKey;
+            if (!itemLabels.includes(shortDate)) itemLabels.push(shortDate);
+            if (!scheduledLabels.includes(shortDate)) scheduledLabels.push(shortDate);
+          });
 
           const crossNote =
             lang === 'es'
-              ? ` (también lo coloqué el ${shortDate} para recordarte)`
-              : ` (also added on ${shortDate} as a reminder)`;
+              ? ` (también lo coloqué el ${itemLabels.join(', ')} para recordarte)`
+              : ` (also added on ${itemLabels.join(', ')} as a reminder)`;
           return {
             ...baseTask,
             text: baseTask.text.includes('(') ? baseTask.text : `${baseTask.text}${crossNote}`,
@@ -323,12 +328,12 @@ export const App: React.FC = () => {
       ]);
       await handleUpdateDay({ ...currentDayData, tasks: mergedTasks }, true);
 
-      // IA Proactiva: replica automáticamente la entrega/recordatorio en la fecha futura detectada
+      // IA Proactiva: replica automáticamente la entrega/recordatorio en cada fecha futura detectada
       for (const [targetKey, targetItems] of crossDayTargets.entries()) {
         const targetDay = await PlannerService.loadDay(userId, targetKey, syncMode);
         const existingTexts = new Set(targetDay.tasks.map((task) => task.text.toLowerCase()));
         const newTargetTasks = targetItems
-          .map(({ targetDateKey: _omit, ...base }, idx) => ({
+          .map(({ targetDateKeys: _omit, ...base }, idx) => ({
             ...base,
             id: `ai-cross-${Date.now()}-${idx}`,
             text: `📅 ${base.text}`,
