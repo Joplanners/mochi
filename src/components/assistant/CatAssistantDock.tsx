@@ -63,7 +63,7 @@ export const CatAssistantDock: React.FC<CatAssistantDockProps> = ({
 
   if (isMinimized) {
     return (
-      <div className="fixed bottom-4 right-4 z-40 flex items-end gap-2">
+      <div className="fixed bottom-16 right-4 z-40 flex items-end gap-2">
         <MochiNotification {...sharedNotifProps} compact />
         <button
           onClick={() => setIsMinimized(false)}
@@ -80,7 +80,7 @@ export const CatAssistantDock: React.FC<CatAssistantDockProps> = ({
   }
 
   return (
-    <div className="fixed bottom-3 inset-x-0 z-40 px-4 pointer-events-none flex justify-center">
+    <div className="fixed bottom-14 sm:bottom-4 inset-x-0 z-40 px-4 pointer-events-none flex justify-center">
       <motion.div
         initial={{ y: 60, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}

@@ -22,6 +22,7 @@ interface AppHeaderProps {
   musicOn: boolean;
   sfxOn: boolean;
   syncMode: SyncMode;
+  cloudOnline: boolean;
   userId: string;
   activePomodoroClock?: string | null;
   onJumpToPomodoro?: () => void;
@@ -40,6 +41,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   musicOn,
   sfxOn,
   syncMode,
+  cloudOnline,
   userId,
   activePomodoroClock,
   onJumpToPomodoro,
@@ -140,7 +142,12 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         >
           {syncMode === 'cloud' ? (
             <>
-              <Cloud className="w-4 h-4 text-orange-500" /> @{userId}
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  cloudOnline ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'
+                }`}
+              />
+              <Cloud className={`w-4 h-4 ${cloudOnline ? 'text-emerald-500' : 'text-orange-500'}`} /> @{userId}
             </>
           ) : (
             <>

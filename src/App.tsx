@@ -411,6 +411,7 @@ export const App: React.FC = () => {
           musicOn={musicOn}
           sfxOn={sfxOn}
           syncMode={syncMode}
+          cloudOnline={cloudOnline}
           userId={userId}
           activePomodoroClock={
             activeView !== 'pomodoro' && (pomodoro.isRunning || pomodoro.isCompleted)
