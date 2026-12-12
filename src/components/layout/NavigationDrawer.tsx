@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CalendarDays, Calculator, Music2, Timer, X } from 'lucide-react';
+import { CalendarDays, Calculator, Music2, ShieldCheck, Timer, X } from 'lucide-react';
 import { AppView, Language } from '../../types/planner.types';
 import { TRANSLATIONS } from '../../i18n/translations';
 import { FluffyOrangeCat } from '../../assets/svg/FluffyOrangeCat';
@@ -11,6 +11,7 @@ interface NavigationDrawerProps {
   lang: Language;
   activeView: AppView;
   onSelectView: (view: AppView) => void;
+  onOpenPrivacy: () => void;
   onClose: () => void;
 }
 
@@ -19,6 +20,7 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   lang,
   activeView,
   onSelectView,
+  onOpenPrivacy,
   onClose,
 }) => {
   const t = TRANSLATIONS[lang];
@@ -126,9 +128,22 @@ export const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
               </nav>
             </div>
 
-            <p className="text-[11px] font-bold text-stone-400 dark:text-purple-300/70 text-center">
-              🐾 {t.appTitle}
-            </p>
+            <div className="space-y-2.5 pt-3 border-t border-stone-200 dark:border-purple-800/70">
+              <button
+                type="button"
+                onClick={() => {
+                  SoundService.playSoftClick();
+                  onClose();
+                  onOpenPrivacy();
+                }}
+                className="w-full py-2 px-3 rounded-xl bg-amber-50 dark:bg-[#13111C] hover:bg-amber-100 dark:hover:bg-purple-900/60 border border-[#5C3A21]/30 dark:border-purple-700 text-xs font-extrabold text-[#5C3A21] dark:text-amber-200 inline-flex items-center justify-center gap-1.5 transition"
+              >
+                <ShieldCheck className="w-4 h-4 text-emerald-500" /> {t.privacyModal.btnLabel}
+              </button>
+              <p className="text-[11px] font-bold text-stone-400 dark:text-purple-300/70 text-center">
+                🐾 {t.appTitle}
+              </p>
+            </div>
           </motion.aside>
         </motion.div>
       )}

@@ -262,4 +262,17 @@ export const es: TranslationDict = {
       { icon: '☁️', strong: '4. Modo Libre Local vs mochi-sync (Nube):', text: 'Úsala al instante en este dispositivo sin cuenta. Abre mochi-sync para crear tu ID único + PIN secreto en Netlify Database (PostgreSQL) y sincronizar todos tus dispositivos.' },
     ],
   },
+  privacyModal: {
+    btnLabel: 'Privacidad y Condiciones de Uso',
+    title: 'Privacidad y Condiciones de Uso',
+    closeAria: 'Cerrar',
+    closeBtn: 'Entendido ✓',
+    items: [
+      { icon: '🐾', strong: 'Aplicación Independiente:', text: 'Agenda Kawaii de Mochi es una herramienta independiente creada para Netlify Unwrapped. No está afiliada, patrocinada ni operada por Netlify, Inc.' },
+      { icon: '💻', strong: 'Local por Defecto (Cero Datos en Servidor):', text: 'Si no creas una cuenta en mochi-sync, el 100% de tus notas, tareas, stickers y horarios de comida vive únicamente en el localStorage de tu navegador; no se guarda nada en ningún servidor.' },
+      { icon: '☁️', strong: 'Propiedad de tus Datos en mochi-sync:', text: 'Si creas un ID único + PIN secreto, tu clave se cifra con SHA-256 y tus días se guardan en PostgreSQL solo para sincronizar tus dispositivos. Los datos te pertenecen y puedes editarlos, borrarlos o solicitar la eliminación de tu cuenta cuando quieras.' },
+      { icon: '🤖', strong: 'Privacidad de IA y Audio:', text: 'Las funciones de IA solo procesan el texto cuando las activas manualmente vía Netlify AI Gateway. Tus datos jamás se venden ni se usan para entrenar modelos de IA. El audio de Vibe Mode se analiza 100% en tu navegador y nunca se graba.' },
+      { icon: '🎨', strong: 'Contenido 100% Original:', text: 'Todas las ilustraciones SVG de Mochi, Smart Stickers y sonidos Lo-Fi / SFX en Web Audio son originales, sin marcas ni personajes con derechos de autor.' },
+    ],
+  },
 };

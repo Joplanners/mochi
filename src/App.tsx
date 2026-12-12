@@ -22,6 +22,7 @@ import { WorkCalculatorsView } from './components/calculators/WorkCalculatorsVie
 import { VibeVisualizerView } from './components/vibe/VibeVisualizerView';
 import { VibeMiniPlayer } from './components/vibe/VibeMiniPlayer';
 import { ReadmeModal } from './components/modals/ReadmeModal';
+import { PrivacyTermsModal } from './components/modals/PrivacyTermsModal';
 import { UserSwitchModal } from './components/modals/UserSwitchModal';
 import { PlannerService } from './services/planner.service';
 import { SoundService } from './services/sound.service';
@@ -100,6 +101,7 @@ export const App: React.FC = () => {
   const [sfxOn, setSfxOn] = useState<boolean>(true);
 
   const [isReadmeOpen, setIsReadmeOpen] = useState(false);
+  const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [deliverableTaskTitle, setDeliverableTaskTitle] = useState<string | null>(null);
 
@@ -425,6 +427,7 @@ export const App: React.FC = () => {
           lang={lang}
           activeView={activeView}
           onSelectView={setActiveView}
+          onOpenPrivacy={() => setIsPrivacyOpen(true)}
           onClose={() => setIsMenuOpen(false)}
         />
 
@@ -486,8 +489,18 @@ export const App: React.FC = () => {
 
           {activeView === 'vibe' && <VibeVisualizerView lang={lang} vibe={vibe} />}
 
-          <footer className="mt-8 pb-28 text-center text-xs font-semibold text-stone-500 dark:text-purple-300/70">
-            {t.privacyNote}
+          <footer className="mt-8 pb-28 text-center text-xs font-semibold text-stone-500 dark:text-purple-300/70 space-y-1">
+            <p>{t.privacyNote}</p>
+            <button
+              type="button"
+              onClick={() => {
+                SoundService.playSoftClick();
+                setIsPrivacyOpen(true);
+              }}
+              className="underline hover:text-orange-600 dark:hover:text-amber-300 font-bold transition"
+            >
+              🛡️ {t.privacyModal.btnLabel}
+            </button>
           </footer>
         </main>
 
@@ -529,6 +542,7 @@ export const App: React.FC = () => {
         />
 
         <ReadmeModal isOpen={isReadmeOpen} lang={lang} onClose={() => setIsReadmeOpen(false)} />
+        <PrivacyTermsModal isOpen={isPrivacyOpen} lang={lang} onClose={() => setIsPrivacyOpen(false)} />
 
         <UserSwitchModal
           isOpen={isUserModalOpen}

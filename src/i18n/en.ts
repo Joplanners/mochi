@@ -260,6 +260,19 @@ export const en = {
       { icon: '☁️', strong: '4. Free Local Mode vs mochi-sync (Cloud):', text: 'Use immediately on this device with zero signup. Open mochi-sync to claim a unique ID + Secret PIN in Netlify Database (PostgreSQL) and sync all your devices automatically.' },
     ],
   },
+  privacyModal: {
+    btnLabel: 'Privacy & Terms of Use',
+    title: 'Privacy & Terms of Use',
+    closeAria: 'Close',
+    closeBtn: 'Understood ✓',
+    items: [
+      { icon: '🐾', strong: 'Independent App:', text: "Mochi's Kawaii Planner is an independent open work tool built for Netlify Unwrapped. It is not affiliated with, endorsed by, or operated by Netlify, Inc." },
+      { icon: '💻', strong: 'Local-First (Zero Server Storage by Default):', text: 'If you do not create a mochi-sync account, 100% of your notes, tasks, stickers, and meal hours stay exclusively in your browser’s localStorage — nothing is stored on any server.' },
+      { icon: '☁️', strong: 'Optional Cloud Sync & Data Ownership:', text: 'When you create a mochi-sync ID + Secret PIN, your PIN is SHA-256 hashed and your planner entries are saved in PostgreSQL solely to sync your devices. Your data belongs to you, and you may edit, clear, or request account deletion at any time.' },
+      { icon: '🤖', strong: 'AI & Audio Privacy:', text: 'AI features only process text when you explicitly invoke them via server-side Netlify AI Gateway. Your data is never sold or used to train custom AI models. Vibe Mode audio is analyzed 100% locally and never recorded.' },
+      { icon: '🎨', strong: 'Original Assets & Free Use:', text: 'All Mochi artwork, Smart Stickers, and Web Audio Lo-Fi / SFX sounds are 100% original and free to use without third-party copyrighted brands or characters.' },
+    ],
+  },
 };
 
 export type TranslationDict = typeof en;
