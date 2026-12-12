@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpenCheck, Check, Sparkles, X } from 'lucide-react';
+import { BookOpenCheck, Check, ExternalLink, Sparkles, X } from 'lucide-react';
 import { DeliverableHelpResult, Language } from '../../types/planner.types';
 import { TRANSLATIONS } from '../../i18n/translations';
 import { PlannerService } from '../../services/planner.service';
@@ -60,7 +60,9 @@ export const DeliverableHelperModal: React.FC<DeliverableHelperModalProps> = ({
   const handleSave = () => {
     if (!result) return;
     SoundService.playCookieCrunch();
-    const sourcesText = result.sources.map((s) => `- ${s.title}: ${s.summary}`).join('\n');
+    const sourcesText = result.sources
+      .map((s) => `- ${s.title}: ${s.summary}${s.url ? ` (${s.url})` : ''}`)
+      .join('\n');
     const snippet = `\n[${taskTitle}]\n${result.outline}\n${sourcesText}`;
     onAppendToDiary(snippet);
     setSaved(true);
@@ -145,9 +147,21 @@ export const DeliverableHelperModal: React.FC<DeliverableHelperModalProps> = ({
                   {result.sources.map((src, idx) => (
                     <div
                       key={idx}
-                      className="p-2 rounded-xl bg-white dark:bg-[#13111C] border border-stone-200 dark:border-purple-800 text-xs"
+                      className="p-2.5 rounded-xl bg-white dark:bg-[#13111C] border border-stone-200 dark:border-purple-800 text-xs"
                     >
-                      <p className="font-extrabold text-[#5C3A21] dark:text-amber-100">{src.title}</p>
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-extrabold text-[#5C3A21] dark:text-amber-100">{src.title}</p>
+                        {src.url && (
+                          <a
+                            href={src.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-purple-900/70 text-[#5C3A21] dark:text-amber-200 border border-[#5C3A21]/30 dark:border-amber-400/50 text-[10px] font-extrabold hover:scale-105 transition"
+                          >
+                            {lang === 'es' ? 'Abrir' : 'Open'} <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
                       <p className="text-stone-600 dark:text-purple-200/80 mt-0.5">{src.summary}</p>
                     </div>
                   ))}

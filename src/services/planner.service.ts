@@ -624,6 +624,7 @@ export const PlannerService = {
     }
 
     const topic = cleanCtx ? `${cleanTitle} (${cleanCtx})` : cleanTitle;
+    const encodedTopic = encodeURIComponent(topic);
     const fallback: DeliverableHelpResult =
       lang === 'es'
         ? {
@@ -633,12 +634,24 @@ export const PlannerService = {
               'Redacta el borrador siguiendo la estructura base y revisa las conclusiones.',
             ],
             sources: [
-              { title: 'Google Scholar / Artículos académicos', summary: `Busca síntesis y revisiones recientes sobre ${topic}.` },
-              { title: 'Documentación oficial / Guías de referencia', summary: 'Ideal para definiciones exactas, terminología y datos verificados.' },
-              { title: 'Casos prácticos o ejemplos reales', summary: 'Da contexto visual y práctico para que tu entrega destaque.' },
+              {
+                title: 'Google Scholar / Artículos académicos',
+                summary: `Busca síntesis y revisiones recientes sobre ${topic}.`,
+                url: `https://scholar.google.com/scholar?q=${encodedTopic}`,
+              },
+              {
+                title: 'Guías prácticas y plantillas',
+                summary: 'Ideal para ejemplos concretos, estándares y estructura.',
+                url: `https://www.google.com/search?q=${encodeURIComponent(`${topic} guia plantilla`)}`,
+              },
+              {
+                title: 'Wikipedia / Referencias clave',
+                summary: 'Consulta definiciones y conceptos base del tema.',
+                url: `https://es.wikipedia.org/w/index.php?search=${encodedTopic}`,
+              },
             ],
             outline: `1. Introducción y objetivo de ${cleanTitle}\n2. Desarrollo y puntos clave con respaldo\n3. Conclusiones y siguientes pasos`,
-            catNote: '¡Miau! Con este esquema ya rompiste la hoja en blanco. ¡Vamos paso a paso! 🐾',
+            catNote: '¡Miau! Con este esquema y enlaces ya rompiste la hoja en blanco. ¡Vamos paso a paso! 🐾',
           }
         : {
             steps: [
@@ -647,12 +660,24 @@ export const PlannerService = {
               'Write a quick first draft using the outline below, then polish the summary.',
             ],
             sources: [
-              { title: 'Google Scholar / Peer-Reviewed Papers', summary: `Look for recent overviews on ${topic} to support key points.` },
-              { title: 'Official Docs / Reference Handbooks', summary: 'Best for verified terminology, data, and clear structure.' },
-              { title: 'Real-World Case Studies', summary: 'Adds concrete examples that make your deliverable clear and persuasive.' },
+              {
+                title: 'Google Scholar / Peer-Reviewed Papers',
+                summary: `Look for recent overviews on ${topic} to support key points.`,
+                url: `https://scholar.google.com/scholar?q=${encodedTopic}`,
+              },
+              {
+                title: 'Practical Guides & Templates',
+                summary: 'Best for real-world examples, templates, and clear structure.',
+                url: `https://www.google.com/search?q=${encodeURIComponent(`${topic} guide template`)}`,
+              },
+              {
+                title: 'Wikipedia / Reference Overview',
+                summary: 'Quickly verify definitions and background concepts.',
+                url: `https://en.wikipedia.org/w/index.php?search=${encodedTopic}`,
+              },
             ],
             outline: `1. Introduction & Goal of ${cleanTitle}\n2. Core Findings & Supporting Sources\n3. Summary & Next Actions`,
-            catNote: 'Meow! Blank page defeated — tackle step 1 right now! 🐾',
+            catNote: 'Meow! Blank page defeated — click any link below to jump right in! 🐾',
           };
 
     deliverableHelpCache.set(cacheKey, fallback);

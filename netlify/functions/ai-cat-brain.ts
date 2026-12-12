@@ -212,7 +212,33 @@ export default async (req: Request, _context: Context) => {
 
     // Netlify AI Gateway inyecta automáticamente GEMINI_API_KEY y GOOGLE_GEMINI_BASE_URL
     const ai = new GoogleGenAI({});
-    const model = 'gemini-flash-lite-latest';
+    const MODELS_TO_TRY = ['gemini-3.1-flash-lite', 'gemini-3.8-flash'];
+
+    const generateTextWithGateway = async (prompt: string, maxOutputTokens: number): Promise<string> => {
+      let lastErr: any = null;
+      for (const modelName of MODELS_TO_TRY) {
+        try {
+          const response = await ai.models.generateContent({
+            model: modelName,
+            contents: prompt,
+            config: { maxOutputTokens },
+          });
+          const out = (response.text || '').trim();
+          if (out) return out;
+        } catch (err: any) {
+          lastErr = err;
+          console.error(`[ai-cat-brain] ${modelName} error:`, err?.message || err);
+        }
+      }
+      throw lastErr || new Error('Empty AI Gateway response');
+    };
+
+    const safeUrl = (candidate: unknown, fallbackQuery: string): string => {
+      if (typeof candidate === 'string' && /^https:\/\/[^\s]+$/i.test(candidate.trim())) {
+        return candidate.trim();
+      }
+      return `https://www.google.com/search?q=${encodeURIComponent(fallbackQuery)}`;
+    };
 
     if (mode === 'parse_tasks') {
       if (!rawText) {
@@ -224,20 +250,11 @@ export default async (req: Request, _context: Context) => {
 Current open date in the planner: ${currentDateKey || 'unspecified'}.
 Extract up to 6 actionable tasks from the user's note below.
 If a task mentions another day/date (e.g. "el 30", "Dec 30", "mañana") OR a recurring weekday (e.g. "todos los viernes", "every Friday in December"), include all matching future dates in "targetDateKeys":["YYYY-MM-DD",...] (within that month, max 6 dates). Otherwise return [].
-Return ONLY valid JSON with this exact shape:
+Return ONLY raw valid JSON (no markdown fences) with this exact shape:
 {"tasks":[{"text":"short task","dueTime":"HH:MM or empty","stickerCategory":"urgent|appointment|reminder|chill|celebrate","targetDateKeys":["YYYY-MM-DD"]}],"catAdvice":"1 short cute sentence in ${lang === 'es' ? 'Spanish' : 'English'}"}
 User note: "${rawText}"`;
 
-        const response = await ai.models.generateContent({
-          model,
-          contents: prompt,
-          config: {
-            maxOutputTokens: 320,
-            responseMimeType: 'application/json',
-          },
-        });
-
-        const text = (response.text || '').trim();
+        const text = await generateTextWithGateway(prompt, 420);
         const jsonMatch = text.match(/\{[\s\S]*\}/);
         if (jsonMatch) {
           const parsed = JSON.parse(jsonMatch[0]);
@@ -309,79 +326,99 @@ User note: "${rawText}"`;
     if (mode === 'deliverable_help') {
       const taskTitle = typeof body.taskTitle === 'string' ? body.taskTitle.trim().slice(0, 120) : '';
       const userContext = typeof body.userContext === 'string' ? body.userContext.trim().slice(0, 220) : '';
-      const topic = userContext ? `${taskTitle} (${userContext})` : taskTitle;
+      const topic = userContext ? `${taskTitle} — ${userContext}` : taskTitle;
 
       try {
-        const prompt = `You are Mochi, a helpful cozy cat work/study assistant.
-The user needs help starting this deliverable: "${topic}".
+        const prompt = `You are Mochi, a smart and helpful cozy cat work/study assistant.
+The user needs concrete, tailored help starting this specific deliverable: "${topic}".
+Do NOT give generic boilerplate — tailor every step, source, and outline specifically to "${topic}".
 Reply strictly in ${lang === 'es' ? 'Spanish' : 'English'}.
-Return ONLY valid JSON with this exact shape:
-{"steps":["step 1","step 2","step 3"],"sources":[{"title":"reputable source or keyword","summary":"1 short sentence on what to look for there"}],"outline":"short 3-line starter outline","catNote":"1 cute encouraging sentence"}
-Provide 3 concise steps and 3 helpful academic/industry sources or reference types.`;
+Return ONLY raw valid JSON (no markdown fences) with this exact shape:
+{"steps":["specific step 1","specific step 2","specific step 3"],"sources":[{"title":"concrete resource or search topic","summary":"1 specific sentence on what useful info is there","url":"https://... real reputable URL or Google Scholar / official docs search URL"}],"outline":"specific 4-line starter outline tailored to this topic","catNote":"1 cute encouraging sentence mentioning the topic"}`;
 
-        const response = await ai.models.generateContent({
-          model,
-          contents: prompt,
-          config: {
-            maxOutputTokens: 320,
-            responseMimeType: 'application/json',
-          },
-        });
-
-        const text = (response.text || '').trim();
+        const text = await generateTextWithGateway(prompt, 750);
         const jsonMatch = text.match(/\{[\s\S]*\}/);
         if (jsonMatch) {
           const parsed = JSON.parse(jsonMatch[0]);
           if (Array.isArray(parsed.steps) && parsed.steps.length > 0) {
             return new Response(
               JSON.stringify({
-                steps: parsed.steps.slice(0, 3).map((s: any) => String(s).slice(0, 140)),
+                steps: parsed.steps.slice(0, 3).map((s: any) => String(s).slice(0, 180)),
                 sources: Array.isArray(parsed.sources)
-                  ? parsed.sources.slice(0, 3).map((src: any) => ({
-                      title: String(src?.title || 'Reference').slice(0, 80),
-                      summary: String(src?.summary || '').slice(0, 160),
-                    }))
+                  ? parsed.sources.slice(0, 3).map((src: any) => {
+                      const title = String(src?.title || 'Reference').slice(0, 90);
+                      return {
+                        title,
+                        summary: String(src?.summary || '').slice(0, 180),
+                        url: safeUrl(src?.url, `${title} ${topic}`),
+                      };
+                    })
                   : [],
-                outline: String(parsed.outline || '').slice(0, 400),
-                catNote: String(parsed.catNote || '').slice(0, 160),
+                outline: String(parsed.outline || '').slice(0, 500),
+                catNote: String(parsed.catNote || '').slice(0, 180),
               }),
               { status: 200, headers }
             );
           }
         }
-      } catch {
-        // Fallback inteligente local
+      } catch (err: any) {
+        console.error('[ai-cat-brain] deliverable_help fallback:', err?.message || err);
       }
 
+      const encodedTopic = encodeURIComponent(topic);
       const fallbackDeliverable =
         lang === 'es'
           ? {
               steps: [
                 `Define el objetivo central y alcance de "${taskTitle}" en 2 líneas.`,
-                'Reúne 3 fuentes confiables y extrae 2 datos clave de cada una.',
+                `Reúne 3 referencias concretas sobre "${userContext || taskTitle}" y extrae 2 ideas clave de cada una.`,
                 'Redacta el borrador siguiendo la estructura base y revisa conclusiones.',
               ],
               sources: [
-                { title: 'Google Scholar / Artículos revisados', summary: `Busca revisiones recientes sobre ${topic} para respaldar tus argumentos.` },
-                { title: 'Documentación oficial / Guías técnicas', summary: 'Útil para definiciones exactas, estándares y ejemplos verificados.' },
-                { title: 'Casos prácticos o estudios recientes', summary: 'Aporta ejemplos reales que hacen tu entrega más clara y convincente.' },
+                {
+                  title: 'Google Scholar — Artículos y papers',
+                  summary: `Explora artículos revisados sobre "${topic}".`,
+                  url: `https://scholar.google.com/scholar?q=${encodedTopic}`,
+                },
+                {
+                  title: 'Guías prácticas y plantillas',
+                  summary: `Busca ejemplos reales y plantillas aplicadas a "${topic}".`,
+                  url: `https://www.google.com/search?q=${encodeURIComponent(`${topic} plantilla guia`)}`,
+                },
+                {
+                  title: 'Referencias en Wikipedia / Documentación',
+                  summary: `Consulta conceptos clave y terminología de "${topic}".`,
+                  url: `https://es.wikipedia.org/w/index.php?search=${encodedTopic}`,
+                },
               ],
-              outline: `1. Introducción y objetivo de ${taskTitle}\n2. Desarrollo / Hallazgos clave con fuentes\n3. Conclusiones y próximos pasos`,
-              catNote: '¡Miau! Con esta base ya venciste la hoja en blanco, ¡tú puedes! 🐾',
+              outline: `1. Introducción y objetivo de ${taskTitle}\n2. Desarrollo / Hallazgos clave sobre ${userContext || taskTitle}\n3. Conclusiones y próximos pasos`,
+              catNote: '¡Miau! Con esta base y enlaces ya venciste la hoja en blanco, ¡tú puedes! 🐾',
             }
           : {
               steps: [
                 `Define the core objective and scope of "${taskTitle}" in 2 lines.`,
-                'Gather 3 reliable references and note 2 key takeaways from each.',
+                `Gather 3 concrete references about "${userContext || taskTitle}" and note 2 key takeaways from each.`,
                 'Draft each section using the starter outline below and polish the summary.',
               ],
               sources: [
-                { title: 'Google Scholar / Peer-reviewed papers', summary: `Search recent overviews on ${topic} to back up your main claims.` },
-                { title: 'Official Docs / Reference Handbooks', summary: 'Best for accurate terminology, benchmarks, and verified frameworks.' },
-                { title: 'Recent Case Studies / Reports', summary: 'Adds concrete real-world examples that make your deliverable stand out.' },
+                {
+                  title: 'Google Scholar — Research Papers',
+                  summary: `Browse peer-reviewed articles about "${topic}".`,
+                  url: `https://scholar.google.com/scholar?q=${encodedTopic}`,
+                },
+                {
+                  title: 'Practical Guides & Templates',
+                  summary: `Explore real-world examples and templates for "${topic}".`,
+                  url: `https://www.google.com/search?q=${encodeURIComponent(`${topic} guide template`)}`,
+                },
+                {
+                  title: 'Wikipedia / Reference Docs',
+                  summary: `Review core terminology and concepts for "${topic}".`,
+                  url: `https://en.wikipedia.org/w/index.php?search=${encodedTopic}`,
+                },
               ],
-              outline: `1. Introduction & Goal of ${taskTitle}\n2. Key Findings & Evidence\n3. Summary & Next Actions`,
-              catNote: 'Meow! Blank page defeated — start with step 1 and build momentum! 🐾',
+              outline: `1. Introduction & Goal of ${taskTitle}\n2. Key Findings on ${userContext || taskTitle}\n3. Summary & Next Actions`,
+              catNote: 'Meow! Blank page defeated — click any link below to jump right in! 🐾',
             };
 
       return new Response(JSON.stringify(fallbackDeliverable), { status: 200, headers });
@@ -395,17 +432,12 @@ Holiday: ${holidayName || 'None'}. Water logged: ${waterGlasses}/8 glasses.
 Tasks: ${JSON.stringify(safeTasks)}
 Give a warm, actionable tip on which urgent/timed sticker task to tackle first, mention if water is 0, and playfully tease if working on a holiday.`;
 
-      const response = await ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: { maxOutputTokens: 180 },
-      });
-
-      if (response.text?.trim()) {
-        return new Response(JSON.stringify({ catAdvice: response.text.trim() }), { status: 200, headers });
+      const adviceText = await generateTextWithGateway(prompt, 180);
+      if (adviceText) {
+        return new Response(JSON.stringify({ catAdvice: adviceText }), { status: 200, headers });
       }
-    } catch {
-      // Cae al consejo determinista local sin error visible
+    } catch (err: any) {
+      console.error('[ai-cat-brain] prioritize fallback:', err?.message || err);
     }
 
     return new Response(

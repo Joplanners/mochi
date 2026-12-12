@@ -68,7 +68,7 @@ export interface MochiAlert {
 
 export interface DeliverableHelpResult {
   steps: string[];
-  sources: { title: string; summary: string }[];
+  sources: { title: string; summary: string; url?: string }[];
   outline: string;
   catNote: string;
 }
