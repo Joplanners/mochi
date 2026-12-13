@@ -233,11 +233,11 @@ export default async (req: Request, _context: Context) => {
       throw lastErr || new Error('Empty AI Gateway response');
     };
 
-    const safeUrl = (candidate: unknown, fallbackQuery: string): string => {
-      if (typeof candidate === 'string' && /^https:\/\/[^\s]+$/i.test(candidate.trim())) {
-        return candidate.trim();
-      }
-      return `https://www.google.com/search?q=${encodeURIComponent(fallbackQuery)}`;
+    const buildReliableSearchUrl = (query: string, idx: number): string => {
+      const q = encodeURIComponent(query.trim().slice(0, 120));
+      if (idx === 0) return `https://scholar.google.com/scholar?q=${q}`;
+      if (idx === 2) return `https://${lang === 'es' ? 'es' : 'en'}.wikipedia.org/w/index.php?search=${q}`;
+      return `https://www.google.com/search?q=${q}`;
     };
 
     if (mode === 'parse_tasks') {
@@ -334,7 +334,7 @@ The user needs concrete, tailored help starting this specific deliverable: "${to
 Do NOT give generic boilerplate — tailor every step, source, and outline specifically to "${topic}".
 Reply strictly in ${lang === 'es' ? 'Spanish' : 'English'}.
 Return ONLY raw valid JSON (no markdown fences) with this exact shape:
-{"steps":["specific step 1","specific step 2","specific step 3"],"sources":[{"title":"concrete resource or search topic","summary":"1 specific sentence on what useful info is there","url":"https://... real reputable URL or Google Scholar / official docs search URL"}],"outline":"specific 4-line starter outline tailored to this topic","catNote":"1 cute encouraging sentence mentioning the topic"}`;
+{"steps":["specific step 1","specific step 2","specific step 3"],"sources":[{"title":"concrete resource or topic name","summary":"1 specific sentence on what useful info is there","searchQuery":"exact 3-6 word search query to find real articles or docs"}],"outline":"specific 4-line starter outline tailored to this topic","catNote":"1 cute encouraging sentence mentioning the topic"}`;
 
         const text = await generateTextWithGateway(prompt, 750);
         const jsonMatch = text.match(/\{[\s\S]*\}/);
@@ -345,12 +345,13 @@ Return ONLY raw valid JSON (no markdown fences) with this exact shape:
               JSON.stringify({
                 steps: parsed.steps.slice(0, 3).map((s: any) => String(s).slice(0, 180)),
                 sources: Array.isArray(parsed.sources)
-                  ? parsed.sources.slice(0, 3).map((src: any) => {
+                  ? parsed.sources.slice(0, 3).map((src: any, idx: number) => {
                       const title = String(src?.title || 'Reference').slice(0, 90);
+                      const query = String(src?.searchQuery || `${title} ${topic}`).trim();
                       return {
                         title,
                         summary: String(src?.summary || '').slice(0, 180),
-                        url: safeUrl(src?.url, `${title} ${topic}`),
+                        url: buildReliableSearchUrl(query, idx),
                       };
                     })
                   : [],
