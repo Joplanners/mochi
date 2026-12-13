@@ -158,38 +158,10 @@ export const App: React.FC = () => {
     }
   }, [showIntro, guideStep]);
 
-  const handleSelectDay = async (dateKey: string, seedChristmasIfEmpty = false) => {
+  const handleSelectDay = async (dateKey: string) => {
     SoundService.playSoftClick();
     setSelectedDateKey(dateKey);
-    let loaded = await PlannerService.loadDay(userId, dateKey, syncMode);
-
-    // Si pulsa el atajo de Navidad y su 25 Dic está vacío, precargamos 1 tarea navideña para disparar la reacción
-    if (seedChristmasIfEmpty && loaded.tasks.length === 0) {
-      loaded = {
-        ...loaded,
-        tasks: [
-          {
-            id: `xmas-sample-${Date.now()}`,
-            text: t.christmasSampleTask,
-            dueTime: '11:00',
-            completed: false,
-            stickerId: 'stk-fire',
-            stickerCategory: 'urgent',
-          },
-        ],
-      };
-      await PlannerService.saveDay(userId, loaded, syncMode);
-      setDaySummaries((prev) => ({
-        ...prev,
-        [dateKey]: {
-          dateKey,
-          taskCount: loaded.tasks.length,
-          urgentCount: 1,
-          stickerCount: loaded.floatingStickers.length,
-          waterGlasses: loaded.waterGlasses,
-        },
-      }));
-    }
+    const loaded = await PlannerService.loadDay(userId, dateKey, syncMode);
 
     setCurrentDayData(loaded);
     if (dateKey === getLocalTodayKey()) {
@@ -371,9 +343,18 @@ export const App: React.FC = () => {
             : ` (I also placed it on ${scheduledLabels.join(', ')} to remind you 📅)`
           : '';
 
-      setMsgSource('ai');
-      setCustomCatMsg(`${catAdvice}${proactiveSuffix}`);
-      setCatMood('happy');
+      const holiday = getHolidayForDate(currentDayData.dateKey);
+      if (holiday && holiday.monthDay !== '02-14') {
+        setCatMood('shocked');
+        setMsgSource('holiday');
+        setCustomCatMsg(
+          `${lang === 'es' ? holiday.catSassyReactionEs : holiday.catSassyReactionEn}${proactiveSuffix}`
+        );
+      } else {
+        setMsgSource('ai');
+        setCustomCatMsg(`${catAdvice}${proactiveSuffix}`);
+        setCatMood('happy');
+      }
     } else {
       setCatMood('idle');
     }

@@ -238,7 +238,8 @@ export const en = {
     pinLabel: 'Secret PIN / Passcode (min. 4)',
     submitRegister: 'Claim Unique ID & Sync ☁️',
     submitLogin: 'Unlock Cloud Planner 🔓',
-    backToLocalBtn: '💻 Switch back to Free Local Mode (this device only)',
+    connecting: 'Connecting to Cloud...',
+    backToLocalBtn: 'Sign Out (Switch to Local Mode)',
     errors: {
       INVALID_ID: 'Use 3–32 characters (letters, numbers, hyphens, or underscores only).',
       INVALID_PIN: 'Your Secret PIN must be at least 4 characters long.',

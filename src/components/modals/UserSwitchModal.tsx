@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Lock, KeyRound, Cloud, Laptop, UserPlus, LogIn } from 'lucide-react';
+import { X, Lock, KeyRound, Cloud, Laptop, UserPlus, LogIn, LogOut } from 'lucide-react';
 import { PlannerService } from '../../services/planner.service';
 import { Language, SyncMode } from '../../types/planner.types';
 import { TRANSLATIONS } from '../../i18n/translations';
@@ -129,93 +129,98 @@ export const UserSwitchModal: React.FC<UserSwitchModalProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2 mb-4">
-          <button
-            type="button"
-            onClick={() => {
-              setAuthTab('login');
-              setErrorMsg(null);
-            }}
-            className={`py-2 rounded-xl border-2 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition ${
-              authTab === 'login'
-                ? 'bg-[#5C3A21] dark:bg-amber-400 text-amber-100 dark:text-[#13111C] border-[#5C3A21] dark:border-amber-400'
-                : 'bg-white dark:bg-[#13111C] border-stone-300 dark:border-purple-800 text-stone-600 dark:text-stone-300'
-            }`}
-          >
-            <LogIn className="w-3.5 h-3.5" /> {a.tabLogin}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAuthTab('register');
-              setErrorMsg(null);
-            }}
-            className={`py-2 rounded-xl border-2 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition ${
-              authTab === 'register'
-                ? 'bg-[#5C3A21] dark:bg-amber-400 text-amber-100 dark:text-[#13111C] border-[#5C3A21] dark:border-amber-400'
-                : 'bg-white dark:bg-[#13111C] border-stone-300 dark:border-purple-800 text-stone-600 dark:text-stone-300'
-            }`}
-          >
-            <UserPlus className="w-3.5 h-3.5" /> {a.tabRegister}
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3 mb-4">
-          <div>
-            <label className="block text-xs font-extrabold uppercase mb-1 flex items-center gap-1">
-              <Lock className="w-3.5 h-3.5 text-orange-500" /> {a.idLabel}
-            </label>
-            <input
-              type="text"
-              value={inputId}
-              onChange={(e) => setInputId(e.target.value)}
-              placeholder={a.idPlaceholder}
-              className="w-full px-3.5 py-2 rounded-xl border-2 border-[#5C3A21] dark:border-amber-400 bg-white dark:bg-[#13111C] text-sm font-bold"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-extrabold uppercase mb-1 flex items-center gap-1">
-              <KeyRound className="w-3.5 h-3.5 text-pink-500" /> {a.pinLabel}
-            </label>
-            <input
-              type="password"
-              value={pinCode}
-              onChange={(e) => setPinCode(e.target.value)}
-              placeholder="••••"
-              className="w-full px-3.5 py-2 rounded-xl border-2 border-[#5C3A21] dark:border-amber-400 bg-white dark:bg-[#13111C] text-sm font-bold"
-            />
-          </div>
-
-          {errorMsg && (
-            <p className="text-xs font-bold text-red-600 dark:text-red-300 bg-red-50 dark:bg-red-950/50 p-2.5 rounded-xl border border-red-200 dark:border-red-800">
-              {errorMsg}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-2.5 rounded-xl bg-orange-400 hover:bg-orange-500 disabled:opacity-60 text-white font-black text-sm border-2 border-[#5C3A21] shadow-[3px_3px_0px_#5C3A21] transition"
-          >
-            {loading ? '...' : authTab === 'register' ? a.submitRegister : a.submitLogin}
-          </button>
-        </form>
-
-        {syncMode === 'cloud' && (
-          <div className="pt-2 border-t border-stone-200 dark:border-white/10">
+        {syncMode === 'cloud' ? (
+          <div className="space-y-3">
             <button
               type="button"
               onClick={() => {
                 SoundService.playSoftClick();
+                setInputId('');
+                setPinCode('');
+                setErrorMsg(null);
                 onUseLocalMode();
                 onClose();
               }}
-              className="w-full py-2 rounded-xl bg-stone-100 dark:bg-white/5 hover:bg-stone-200 dark:hover:bg-white/10 text-xs font-bold text-stone-600 dark:text-stone-300 transition"
+              className="w-full py-2.5 rounded-xl bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/60 border-2 border-red-400 dark:border-red-500 text-red-700 dark:text-red-200 text-sm font-black inline-flex items-center justify-center gap-2 transition"
             >
-              {a.backToLocalBtn}
+              <LogOut className="w-4 h-4" /> {a.backToLocalBtn}
             </button>
           </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-2 mb-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab('login');
+                  setErrorMsg(null);
+                }}
+                className={`py-2 rounded-xl border-2 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition ${
+                  authTab === 'login'
+                    ? 'bg-[#5C3A21] dark:bg-amber-400 text-amber-100 dark:text-[#13111C] border-[#5C3A21] dark:border-amber-400'
+                    : 'bg-white dark:bg-[#13111C] border-stone-300 dark:border-purple-800 text-stone-600 dark:text-stone-300'
+                }`}
+              >
+                <LogIn className="w-3.5 h-3.5" /> {a.tabLogin}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab('register');
+                  setErrorMsg(null);
+                }}
+                className={`py-2 rounded-xl border-2 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition ${
+                  authTab === 'register'
+                    ? 'bg-[#5C3A21] dark:bg-amber-400 text-amber-100 dark:text-[#13111C] border-[#5C3A21] dark:border-amber-400'
+                    : 'bg-white dark:bg-[#13111C] border-stone-300 dark:border-purple-800 text-stone-600 dark:text-stone-300'
+                }`}
+              >
+                <UserPlus className="w-3.5 h-3.5" /> {a.tabRegister}
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <div>
+                <label className="block text-xs font-extrabold uppercase mb-1 flex items-center gap-1">
+                  <Lock className="w-3.5 h-3.5 text-orange-500" /> {a.idLabel}
+                </label>
+                <input
+                  type="text"
+                  value={inputId}
+                  onChange={(e) => setInputId(e.target.value)}
+                  placeholder={a.idPlaceholder}
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#5C3A21] dark:border-amber-400 bg-white dark:bg-[#13111C] text-sm font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold uppercase mb-1 flex items-center gap-1">
+                  <KeyRound className="w-3.5 h-3.5 text-pink-500" /> {a.pinLabel}
+                </label>
+                <input
+                  type="password"
+                  value={pinCode}
+                  onChange={(e) => setPinCode(e.target.value)}
+                  placeholder="••••"
+                  className="w-full px-3.5 py-2 rounded-xl border-2 border-[#5C3A21] dark:border-amber-400 bg-white dark:bg-[#13111C] text-sm font-bold"
+                />
+              </div>
+
+              {errorMsg && (
+                <p className="text-xs font-bold text-red-600 dark:text-red-300 bg-red-50 dark:bg-red-950/50 p-2.5 rounded-xl border border-red-200 dark:border-red-800">
+                  {errorMsg}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 rounded-xl bg-orange-400 hover:bg-orange-500 disabled:opacity-60 text-white font-black text-sm border-2 border-[#5C3A21] shadow-[3px_3px_0px_#5C3A21] transition"
+              >
+                {loading ? a.connecting : authTab === 'register' ? a.submitRegister : a.submitLogin}
+              </button>
+            </form>
+          </>
         )}
       </div>
     </div>

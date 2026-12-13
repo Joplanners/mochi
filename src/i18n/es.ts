@@ -240,7 +240,8 @@ export const es: TranslationDict = {
     pinLabel: 'PIN / Clave Secreta (mín. 4)',
     submitRegister: 'Crear mi ID único y Sincronizar ☁️',
     submitLogin: 'Desbloquear mi Agenda en la Nube 🔓',
-    backToLocalBtn: '💻 Volver al Modo Libre Local (sin sincronización)',
+    connecting: 'Conectando a la nube...',
+    backToLocalBtn: 'Cerrar sesión (volver a Modo Local)',
     errors: {
       INVALID_ID: 'Usa un ID de 3 a 32 caracteres (solo letras, números, guion o guion bajo).',
       INVALID_PIN: 'Tu clave/PIN debe tener al menos 4 caracteres.',
